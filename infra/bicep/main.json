@@ -1,0 +1,893 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.34.44.8038",
+      "templateHash": "7557896071492617464"
+    }
+  },
+  "parameters": {
+    "rgName": {
+      "type": "string",
+      "defaultValue": "v-javari-rg",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "brazilsouth",
+      "allowedValues": [
+        "eastus",
+        "eastus2",
+        "westus",
+        "westus2",
+        "westcentralus",
+        "northeurope",
+        "francecentral",
+        "switzerlandnorth",
+        "switzerlandwest",
+        "uksouth",
+        "australiaeast",
+        "eastasia",
+        "southeastasia",
+        "centralindia",
+        "jioindiawest",
+        "japanwest",
+        "koreacentral",
+        "brazilsouth"
+      ]
+    },
+    "environment": {
+      "type": "string",
+      "defaultValue": "dev",
+      "allowedValues": [
+        "dev",
+        "test",
+        "prod"
+      ]
+    },
+    "keyVaultName": {
+      "type": "string",
+      "defaultValue": "v-javari-kv"
+    },
+    "subscriptionId": {
+      "type": "string",
+      "defaultValue": "[subscription().subscriptionId]"
+    },
+    "acrName": {
+      "type": "string",
+      "defaultValue": "vjavariacr",
+      "minLength": 5,
+      "maxLength": 50
+    },
+    "aksClusterName": {
+      "type": "string",
+      "defaultValue": "v-javari-aks",
+      "minLength": 1
+    },
+    "aksKubernetesVersion": {
+      "type": "string",
+      "defaultValue": "1.33.2"
+    },
+    "aksUserAssignedIdentityResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "User assigned identity resourceId used by AKS kubelet/agentpool (optional)"
+      }
+    },
+    "enableAksServiceMeshInternal": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Enable internal Istio gateway"
+      }
+    },
+    "enableAksServiceMeshExternal": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Enable external Istio gateway"
+      }
+    },
+    "openAiAccountName": {
+      "type": "string",
+      "defaultValue": "v-javari-openai"
+    },
+    "openAiCustomDomain": {
+      "type": "string",
+      "defaultValue": "openai-v-javari"
+    },
+    "deployOpenAiAccount": {
+      "type": "bool",
+      "defaultValue": true
+    },
+    "openAiRestore": {
+      "type": "bool",
+      "defaultValue": false
+    },
+    "openAiModelDeployment": {
+      "type": "string",
+      "defaultValue": "v-javari-4o"
+    },
+    "openAiModelName": {
+      "type": "string",
+      "defaultValue": "gpt-4o",
+      "allowedValues": [
+        "gpt-5",
+        "gpt-4.1",
+        "gpt-4o",
+        "gpt-4o-mini"
+      ]
+    },
+    "openAiModelVersion": {
+      "type": "string",
+      "defaultValue": "2024-11-20"
+    },
+    "openAiCapacity": {
+      "type": "int",
+      "defaultValue": 80
+    },
+    "speechAccountName": {
+      "type": "string",
+      "defaultValue": "v-javari-speech"
+    },
+    "speechCustomDomain": {
+      "type": "string",
+      "defaultValue": "speech-valejavari"
+    },
+    "deploySpeechAccount": {
+      "type": "bool",
+      "defaultValue": true
+    },
+    "speechRestore": {
+      "type": "bool",
+      "defaultValue": false
+    }
+  },
+  "variables": {
+    "speechSubdomain": "[format('{0}-{1}', parameters('speechCustomDomain'), uniqueString(subscription().subscriptionId))]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Resources/resourceGroups",
+      "apiVersion": "2021-04-01",
+      "name": "[parameters('rgName')]",
+      "location": "[parameters('location')]"
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "deployVnet",
+      "resourceGroup": "[parameters('rgName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "envType": {
+            "value": "[parameters('environment')]"
+          },
+          "keyVaultReference": {
+            "value": "[parameters('keyVaultName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.34.44.8038",
+              "templateHash": "594023190601643569"
+            }
+          },
+          "parameters": {
+            "vnetName": {
+              "type": "string",
+              "defaultValue": "valejavari-vnet",
+              "metadata": {
+                "description": "Name of the virtual network"
+              }
+            },
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Azure region for the VNet"
+              }
+            },
+            "keyVaultReference": {
+              "type": "string",
+              "metadata": {
+                "description": "Key Vault secret reference (for tagging)"
+              }
+            },
+            "envType": {
+              "type": "string",
+              "metadata": {
+                "description": "Deployment environment (dev | test | prod)"
+              }
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Network/networkSecurityGroups",
+              "apiVersion": "2020-11-01",
+              "name": "mgmt-nsg",
+              "location": "[parameters('location')]",
+              "properties": {
+                "securityRules": [
+                  {
+                    "name": "Allow-SSH",
+                    "properties": {
+                      "protocol": "Tcp",
+                      "sourcePortRange": "*",
+                      "destinationPortRange": "22",
+                      "sourceAddressPrefix": "*",
+                      "destinationAddressPrefix": "*",
+                      "access": "Allow",
+                      "priority": 1000,
+                      "direction": "Inbound"
+                    }
+                  }
+                ]
+              },
+              "tags": {
+                "environment": "[parameters('envType')]",
+                "keyVaultReference": "[parameters('keyVaultReference')]"
+              }
+            },
+            {
+              "type": "Microsoft.Network/networkSecurityGroups",
+              "apiVersion": "2020-11-01",
+              "name": "data-nsg",
+              "location": "[parameters('location')]",
+              "properties": {
+                "securityRules": [
+                  {
+                    "name": "Allow-AppTraffic",
+                    "properties": {
+                      "protocol": "Tcp",
+                      "sourcePortRange": "*",
+                      "destinationPortRange": "443",
+                      "sourceAddressPrefix": "*",
+                      "destinationAddressPrefix": "*",
+                      "access": "Allow",
+                      "priority": 1000,
+                      "direction": "Inbound"
+                    }
+                  }
+                ]
+              },
+              "tags": {
+                "environment": "[parameters('envType')]",
+                "keyVaultReference": "[parameters('keyVaultReference')]"
+              }
+            },
+            {
+              "type": "Microsoft.Network/virtualNetworks",
+              "apiVersion": "2021-02-01",
+              "name": "[parameters('vnetName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "addressSpace": {
+                  "addressPrefixes": [
+                    "10.0.0.0/22"
+                  ]
+                },
+                "subnets": [
+                  {
+                    "name": "management",
+                    "properties": {
+                      "addressPrefix": "10.0.0.0/23",
+                      "networkSecurityGroup": {
+                        "id": "[resourceId('Microsoft.Network/networkSecurityGroups', 'mgmt-nsg')]"
+                      },
+                      "serviceEndpoints": [
+                        {
+                          "service": "Microsoft.CognitiveServices"
+                        },
+                        {
+                          "service": "Microsoft.ContainerRegistry"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "data",
+                    "properties": {
+                      "addressPrefix": "10.0.2.0/24",
+                      "networkSecurityGroup": {
+                        "id": "[resourceId('Microsoft.Network/networkSecurityGroups', 'data-nsg')]"
+                      },
+                      "serviceEndpoints": [
+                        {
+                          "service": "Microsoft.CognitiveServices"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "tags": {
+                "environment": "[parameters('envType')]",
+                "keyVaultReference": "[parameters('keyVaultReference')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/networkSecurityGroups', 'data-nsg')]",
+                "[resourceId('Microsoft.Network/networkSecurityGroups', 'mgmt-nsg')]"
+              ]
+            }
+          ],
+          "outputs": {
+            "containerAppsSubnetId": {
+              "type": "string",
+              "metadata": {
+                "description": "Subnet ID for Container Apps (management)"
+              },
+              "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('vnetName'), 'management')]"
+            },
+            "openAiSubnetId": {
+              "type": "string",
+              "metadata": {
+                "description": "Subnet ID for AI workloads (data)"
+              },
+              "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('vnetName'), 'data')]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[subscriptionResourceId('Microsoft.Resources/resourceGroups', parameters('rgName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "deployAzureOpenAI",
+      "resourceGroup": "[parameters('rgName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "aiServiceAccountName": {
+            "value": "[parameters('openAiAccountName')]"
+          },
+          "deployAccount": {
+            "value": "[parameters('deployOpenAiAccount')]"
+          },
+          "restore": {
+            "value": "[parameters('openAiRestore')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "customSubDomainName": {
+            "value": "[parameters('openAiCustomDomain')]"
+          },
+          "subnetId": {
+            "value": "[reference(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('rgName')), 'Microsoft.Resources/deployments', 'deployVnet'), '2022-09-01').outputs.containerAppsSubnetId.value]"
+          },
+          "modelDeploymentName": {
+            "value": "[parameters('openAiModelDeployment')]"
+          },
+          "modelName": {
+            "value": "[parameters('openAiModelName')]"
+          },
+          "modelVersion": {
+            "value": "[parameters('openAiModelVersion')]"
+          },
+          "capacity": {
+            "value": "[parameters('openAiCapacity')]"
+          },
+          "tags": {
+            "value": {
+              "project": "ValeJavari",
+              "environment": "[parameters('environment')]"
+            }
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.34.44.8038",
+              "templateHash": "8293435335757403898"
+            }
+          },
+          "parameters": {
+            "aiServiceAccountName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the Azure AI Services account"
+              }
+            },
+            "deployAccount": {
+              "type": "bool",
+              "defaultValue": true,
+              "metadata": {
+                "description": "Create or recover the account?"
+              }
+            },
+            "restore": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Set true to recover a soft-deleted account"
+              }
+            },
+            "location": {
+              "type": "string",
+              "defaultValue": "[resourceGroup().location]",
+              "metadata": {
+                "description": "Azure region"
+              }
+            },
+            "sku": {
+              "type": "string",
+              "defaultValue": "S0",
+              "allowedValues": [
+                "S0"
+              ],
+              "metadata": {
+                "description": "Pricing tier"
+              }
+            },
+            "customSubDomainName": {
+              "type": "string",
+              "metadata": {
+                "description": "Custom sub-domain prefix (without suffix)"
+              }
+            },
+            "subnetId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the subnet for private endpoint"
+              }
+            },
+            "modelDeploymentName": {
+              "type": "string",
+              "metadata": {
+                "description": "Model deployment name"
+              }
+            },
+            "modelName": {
+              "type": "string",
+              "metadata": {
+                "description": "Model name (e.g. gpt-4)"
+              }
+            },
+            "modelVersion": {
+              "type": "string",
+              "metadata": {
+                "description": "Model version"
+              }
+            },
+            "capacity": {
+              "type": "int",
+              "defaultValue": 8000,
+              "metadata": {
+                "description": "Capacity units (tokens/min)"
+              }
+            },
+            "tags": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Tags to apply"
+              }
+            },
+            "applyCustomRaiPolicy": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Enable and attach a custom RAI policy to model deployments"
+              }
+            }
+          },
+          "resources": [
+            {
+              "condition": "[parameters('deployAccount')]",
+              "type": "Microsoft.CognitiveServices/accounts",
+              "apiVersion": "2024-10-01",
+              "name": "[parameters('aiServiceAccountName')]",
+              "location": "[parameters('location')]",
+              "kind": "AIServices",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "sku": {
+                "name": "[parameters('sku')]"
+              },
+              "properties": {
+                "customSubDomainName": "[parameters('customSubDomainName')]",
+                "restore": "[parameters('restore')]",
+                "publicNetworkAccess": "Disabled",
+                "networkAcls": {
+                  "defaultAction": "Deny",
+                  "virtualNetworkRules": [
+                    {
+                      "id": "[parameters('subnetId')]",
+                      "ignoreMissingVnetServiceEndpoint": false
+                    }
+                  ]
+                }
+              },
+              "tags": "[parameters('tags')]"
+            },
+            {
+              "condition": "[parameters('deployAccount')]",
+              "type": "Microsoft.CognitiveServices/accounts/deployments",
+              "apiVersion": "2024-10-01",
+              "name": "[format('{0}/{1}', parameters('aiServiceAccountName'), parameters('modelDeploymentName'))]",
+              "properties": {
+                "model": {
+                  "format": "OpenAI",
+                  "name": "[parameters('modelName')]",
+                  "version": "[parameters('modelVersion')]"
+                }
+              },
+              "sku": {
+                "name": "GlobalStandard",
+                "capacity": "[parameters('capacity')]"
+              },
+              "tags": "[parameters('tags')]",
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('aiServiceAccountName'))]"
+              ]
+            },
+            {
+              "condition": "[not(parameters('deployAccount'))]",
+              "type": "Microsoft.CognitiveServices/accounts/deployments",
+              "apiVersion": "2024-10-01",
+              "name": "[format('{0}/{1}', parameters('aiServiceAccountName'), parameters('modelDeploymentName'))]",
+              "properties": {
+                "model": {
+                  "format": "OpenAI",
+                  "name": "[parameters('modelName')]",
+                  "version": "[parameters('modelVersion')]"
+                }
+              },
+              "sku": {
+                "name": "GlobalStandard",
+                "capacity": "[parameters('capacity')]"
+              },
+              "tags": "[parameters('tags')]"
+            },
+            {
+              "condition": "[parameters('deployAccount')]",
+              "type": "Microsoft.CognitiveServices/accounts/defenderForAISettings",
+              "apiVersion": "2025-06-01",
+              "name": "[format('{0}/{1}', parameters('aiServiceAccountName'), 'Default')]",
+              "properties": {
+                "state": "Disabled"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('aiServiceAccountName'))]"
+              ]
+            },
+            {
+              "condition": "[and(parameters('deployAccount'), parameters('applyCustomRaiPolicy'))]",
+              "type": "Microsoft.CognitiveServices/accounts/raiPolicies",
+              "apiVersion": "2025-06-01",
+              "name": "[format('{0}/{1}', parameters('aiServiceAccountName'), 'CustomPolicyV1')]",
+              "properties": {
+                "mode": "Blocking",
+                "contentFilters": [
+                  {
+                    "name": "Hate",
+                    "severityThreshold": "Low",
+                    "blocking": true,
+                    "enabled": true,
+                    "source": "Prompt"
+                  },
+                  {
+                    "name": "Hate",
+                    "severityThreshold": "Low",
+                    "blocking": true,
+                    "enabled": true,
+                    "source": "Completion"
+                  },
+                  {
+                    "name": "Sexual",
+                    "severityThreshold": "Low",
+                    "blocking": true,
+                    "enabled": true,
+                    "source": "Prompt"
+                  },
+                  {
+                    "name": "Sexual",
+                    "severityThreshold": "Low",
+                    "blocking": true,
+                    "enabled": true,
+                    "source": "Completion"
+                  },
+                  {
+                    "name": "Violence",
+                    "severityThreshold": "Low",
+                    "blocking": true,
+                    "enabled": true,
+                    "source": "Prompt"
+                  },
+                  {
+                    "name": "Violence",
+                    "severityThreshold": "Low",
+                    "blocking": true,
+                    "enabled": true,
+                    "source": "Completion"
+                  },
+                  {
+                    "name": "Selfharm",
+                    "severityThreshold": "Low",
+                    "blocking": true,
+                    "enabled": true,
+                    "source": "Prompt"
+                  },
+                  {
+                    "name": "Selfharm",
+                    "severityThreshold": "Low",
+                    "blocking": true,
+                    "enabled": true,
+                    "source": "Completion"
+                  },
+                  {
+                    "name": "Jailbreak",
+                    "blocking": true,
+                    "enabled": true,
+                    "source": "Prompt"
+                  },
+                  {
+                    "name": "Protected Material Text",
+                    "blocking": true,
+                    "enabled": true,
+                    "source": "Completion"
+                  },
+                  {
+                    "name": "Protected Material Code",
+                    "blocking": false,
+                    "enabled": true,
+                    "source": "Completion"
+                  }
+                ]
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('aiServiceAccountName'))]"
+              ]
+            },
+            {
+              "condition": "[parameters('deployAccount')]",
+              "type": "Microsoft.CognitiveServices/accounts/deployments",
+              "apiVersion": "2025-06-01",
+              "name": "[format('{0}/{1}', parameters('aiServiceAccountName'), 'chat-4o')]",
+              "sku": {
+                "name": "GlobalStandard",
+                "capacity": 450
+              },
+              "properties": {
+                "model": {
+                  "format": "OpenAI",
+                  "name": "gpt-4o",
+                  "version": "2024-11-20"
+                },
+                "versionUpgradeOption": "OnceNewDefaultVersionAvailable",
+                "currentCapacity": 450,
+                "raiPolicyName": "[if(parameters('applyCustomRaiPolicy'), 'CustomPolicyV1', null())]"
+              },
+              "tags": "[parameters('tags')]",
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('aiServiceAccountName'))]",
+                "[resourceId('Microsoft.CognitiveServices/accounts/raiPolicies', parameters('aiServiceAccountName'), 'CustomPolicyV1')]"
+              ]
+            },
+            {
+              "condition": "[parameters('deployAccount')]",
+              "type": "Microsoft.CognitiveServices/accounts/deployments",
+              "apiVersion": "2025-06-01",
+              "name": "[format('{0}/{1}', parameters('aiServiceAccountName'), 'text-embedding-3-small')]",
+              "sku": {
+                "name": "GlobalStandard",
+                "capacity": 150
+              },
+              "properties": {
+                "model": {
+                  "format": "OpenAI",
+                  "name": "text-embedding-3-small",
+                  "version": "1"
+                },
+                "versionUpgradeOption": "NoAutoUpgrade",
+                "currentCapacity": 150,
+                "raiPolicyName": "[if(parameters('applyCustomRaiPolicy'), 'CustomPolicyV1', null())]"
+              },
+              "tags": "[parameters('tags')]",
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('aiServiceAccountName'))]",
+                "[resourceId('Microsoft.CognitiveServices/accounts/raiPolicies', parameters('aiServiceAccountName'), 'CustomPolicyV1')]"
+              ]
+            }
+          ],
+          "outputs": {
+            "openAIAccountId": {
+              "type": "string",
+              "value": "[if(parameters('deployAccount'), resourceId('Microsoft.CognitiveServices/accounts', parameters('aiServiceAccountName')), resourceId('Microsoft.CognitiveServices/accounts', parameters('aiServiceAccountName')))]"
+            },
+            "deploymentId": {
+              "type": "string",
+              "value": "[if(parameters('deployAccount'), resourceId('Microsoft.CognitiveServices/accounts/deployments', parameters('aiServiceAccountName'), parameters('modelDeploymentName')), resourceId('Microsoft.CognitiveServices/accounts/deployments', parameters('aiServiceAccountName'), parameters('modelDeploymentName')))]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[subscriptionResourceId('Microsoft.Resources/resourceGroups', parameters('rgName'))]",
+        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('rgName')), 'Microsoft.Resources/deployments', 'deployVnet')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "deploySpeech",
+      "resourceGroup": "[parameters('rgName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "speechAccountName": {
+            "value": "[parameters('speechAccountName')]"
+          },
+          "deployAccount": {
+            "value": "[parameters('deploySpeechAccount')]"
+          },
+          "restore": {
+            "value": "[parameters('speechRestore')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "customSubDomainName": {
+            "value": "[variables('speechSubdomain')]"
+          },
+          "subnetId": {
+            "value": "[reference(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('rgName')), 'Microsoft.Resources/deployments', 'deployVnet'), '2022-09-01').outputs.openAiSubnetId.value]"
+          },
+          "tags": {
+            "value": {
+              "project": "ValeJavari",
+              "environment": "[parameters('environment')]"
+            }
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.34.44.8038",
+              "templateHash": "16820901032662650982"
+            }
+          },
+          "parameters": {
+            "speechAccountName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the Speech Services account"
+              }
+            },
+            "deployAccount": {
+              "type": "bool",
+              "defaultValue": true,
+              "metadata": {
+                "description": "Create or recover the account?"
+              }
+            },
+            "restore": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Set true to recover a soft-deleted account"
+              }
+            },
+            "location": {
+              "type": "string",
+              "defaultValue": "[resourceGroup().location]",
+              "metadata": {
+                "description": "Azure region"
+              }
+            },
+            "sku": {
+              "type": "string",
+              "defaultValue": "S0",
+              "allowedValues": [
+                "S0"
+              ],
+              "metadata": {
+                "description": "Pricing tier"
+              }
+            },
+            "customSubDomainName": {
+              "type": "string",
+              "metadata": {
+                "description": "Custom sub-domain prefix"
+              }
+            },
+            "subnetId": {
+              "type": "string",
+              "metadata": {
+                "description": "Subnet resource ID for private access"
+              }
+            },
+            "tags": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Tags to apply"
+              }
+            }
+          },
+          "resources": [
+            {
+              "condition": "[parameters('deployAccount')]",
+              "type": "Microsoft.CognitiveServices/accounts",
+              "apiVersion": "2024-10-01",
+              "name": "[parameters('speechAccountName')]",
+              "location": "[parameters('location')]",
+              "kind": "SpeechServices",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "sku": {
+                "name": "[parameters('sku')]"
+              },
+              "properties": {
+                "customSubDomainName": "[parameters('customSubDomainName')]",
+                "apiProperties": {
+                  "subnet": {
+                    "id": "[parameters('subnetId')]"
+                  }
+                },
+                "restore": "[parameters('restore')]",
+                "publicNetworkAccess": "Disabled",
+                "networkAcls": {
+                  "defaultAction": "Deny",
+                  "virtualNetworkRules": [
+                    {
+                      "id": "[parameters('subnetId')]",
+                      "ignoreMissingVnetServiceEndpoint": false
+                    }
+                  ]
+                }
+              },
+              "tags": "[parameters('tags')]"
+            }
+          ],
+          "outputs": {
+            "speechAccountId": {
+              "type": "string",
+              "value": "[if(parameters('deployAccount'), resourceId('Microsoft.CognitiveServices/accounts', parameters('speechAccountName')), resourceId('Microsoft.CognitiveServices/accounts', parameters('speechAccountName')))]"
+            },
+            "speechEndpoint": {
+              "type": "string",
+              "value": "[if(parameters('deployAccount'), reference(resourceId('Microsoft.CognitiveServices/accounts', parameters('speechAccountName')), '2024-10-01').endpoint, reference(resourceId('Microsoft.CognitiveServices/accounts', parameters('speechAccountName')), '2024-10-01').endpoint)]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[subscriptionResourceId('Microsoft.Resources/resourceGroups', parameters('rgName'))]",
+        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('rgName')), 'Microsoft.Resources/deployments', 'deployVnet')]"
+      ]
+    }
+  ]
+}
