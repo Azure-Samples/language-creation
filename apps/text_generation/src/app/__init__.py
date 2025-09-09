@@ -1,0 +1,1 @@
+"""Application entrypoints (CLI, orchestration)."""

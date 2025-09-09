@@ -1,0 +1,98 @@
+[project]
+name = "text-generation"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "Ricardo Cataldi",email = "rcataldi@microsoft.com"}
+]
+
+readme = "README.md"
+requires-python = ">=3.13, <4.0"
+
+[project.urls]
+repository = "https://github.com/Azure-Samples/churn-prediction-model-aml"
+
+[tool.poetry]
+packages = [
+  { include = "*", from = "src/" }
+]
+
+[tool.poetry.dependencies]
+pydantic = "*"
+semantic-kernel = "^1.35.3"
+pypdf = {extras = ["crypto"], version = "^5.4.0"}
+azure-core = "*"
+azure-identity = "*"
+azure-cosmos = "^4.9.0"
+azure-storage-blob = "^12.24.0"
+azure-cognitiveservices-speech = "^1.43.0"
+azure-search-documents = "^11.5.2"
+azure-cognitiveservices-search-websearch = "^2.0.1"
+azure-ai-projects = "^1.0.0"
+azure-ai-inference = "^1.0.0b9"
+azure-ai-agents = {version = "^1.2.0b3", allow-prereleases = true}
+fastapi = "^0.116.1"
+
+
+[tool.poetry.group.dev.dependencies]
+faker = "*"
+pre-commit = "*"
+python-dotenv = "*"
+poetry-plugin-export = "*"
+
+[tool.poetry.group.test.dependencies]
+pytest = "*"
+pytest-cov = "*"
+pytest-asyncio = "*"
+
+[tool.poetry.group.lint.dependencies]
+pylint = "*"
+isort = "*"
+black = {extras = ["jupyter"], version = "^25.1.0"}
+
+[tool.poetry.group.docs.dependencies]
+mkdocs = "*"
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra -q -s"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+markers = [
+    "async: marks tests as async (select with '-m async')",
+    "slow: marks tests as slow (select with '-m slow')"
+]
+
+[tool.pylint]
+fail-under = 8.5
+max-line-length = 100
+max-complexity = 10
+good-names = ["i", "j", "k", "ex", "Run", "_"]
+disable = [
+    "C0114", "C0115", "C0116", "C0301",  # Docstrings & Line Length Warnings
+    "W3101",  # `confusing-with-statement` (False Positive)
+    "E0401"  # `import-error` (Fixes false positives on local imports)
+]
+load-plugins = [
+    "pylint.extensions.mccabe",
+]
+
+[tool.black]
+line-length = 100
+target-version = ['py311', 'py312', 'py313']  # Explicit Python 3.13 support
+include = '\.pyi?$'
+exclude = '\.git|\.hg|\.mypy_cache|\.tox|\.venv|_build|buck-out|build|dist'
+
+[tool.isort]
+profile = "black"
+multi_line_output = 3
+include_trailing_comma = true
+force_grid_wrap = 0
+use_parentheses = true
+line_length = 100
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
