@@ -20,7 +20,7 @@ packages = [
 [tool.poetry.dependencies]
 pydantic = "*"
 semantic-kernel = "^1.35.3"
-pypdf = {extras = ["crypto"], version = "^5.4.0"}
+pypdf = {extras = ["crypto"], version = "^6.0.0"}
 azure-core = "*"
 azure-identity = "*"
 azure-cosmos = "^4.9.0"
