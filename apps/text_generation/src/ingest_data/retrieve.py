@@ -13,9 +13,29 @@ Classes:
         Executes search queries against an Azure AI Search index.
     CosmosSearchTool:
         Executes search operations against an Azure Cosmos DB container.
-        
+
 Usage:
     Instantiate the desired class and call its search or convert methods as needed.
+
+Doctest examples:
+
+>>> # AzureAISearchTool requires valid configuration; when missing it raises ValueError
+>>> try:
+...     AzureAISearchTool('', '', '')
+... except ValueError:
+...     print('missing')
+missing
+
+>>> # PDFLoader.listdir and load_pdfs behave predictably for missing files
+>>> import tempfile, os
+>>> d = tempfile.mkdtemp()
+>>> open(os.path.join(d, 'doc.pdf'), 'wb').close()
+>>> open(os.path.join(d, 'readme.txt'), 'w').close()
+>>> pl = PDFLoader()
+>>> pl.list_pdfs(d) == [os.path.join(d, 'doc.pdf')]
+True
+>>> pl.load_pdfs('nonexistent.pdf') == ''
+True
 """
 
 import os
@@ -49,6 +69,14 @@ class AzureAISearchTool:
             endpoint (str, optional): Azure AI Search service endpoint. Defaults to os.environ["AZURE_AI_SEARCH_SERVICE"].
             index_name (str, optional): Name of the search index. Defaults to os.environ["AZURE_AI_INDEX"].
             key (str, optional): Azure AI Search API key. Defaults to os.environ["AZURE_AI_SEARCH_KEY"].
+
+        Doctest (constructor failure):
+
+        >>> try:
+        ...     AzureAISearchTool('', '', '')
+        ... except ValueError:
+        ...     print('missing')
+        missing
         """
         self.endpoint = endpoint or os.environ.get("AZURE_AI_SEARCH_SERVICE", "")
         self.index_name = index_name or os.environ.get("AZURE_AI_INDEX", "")
@@ -161,6 +189,10 @@ class CosmosSearchTool:
 class PDFLoader:
     """
     Loads PDF files and extracts text content using pypdf.
+
+    The helper methods are intentionally small and easy to test; the doctests in
+    the module-level docstring demonstrate basic behaviors such as listing PDF
+    files and handling missing files when loading content.
     """
     @kernel_function(
         name="list_pdf_files",

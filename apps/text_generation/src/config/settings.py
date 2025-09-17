@@ -1,6 +1,25 @@
 """
 Central application settings (initial scaffolding).
+
+This module contains pydantic-based settings classes used throughout the
+text-generation app. Doctest examples are included to verify environment-driven
+behavior in a deterministic way (they explicitly set/pop environment variables).
+
+Examples
+--------
+>>> import os
+>>> # Ensure index-related env vars are not set for deterministic test
+>>> os.environ.pop("AZURE_SEARCH_INDEX", None)
+>>> os.environ.pop("PDF_INDEX_NAME", None)
+>>> from config.settings import AzureSearchSettings
+>>> AzureSearchSettings().index_name 
+'pdf-index-v2'
+>>> os.environ['AZURE_SEARCH_INDEX'] = 'my-index'
+>>> AzureSearchSettings().index_name
+'my-index'
+>>> os.environ.pop('AZURE_SEARCH_INDEX', None)
 """
+
 from __future__ import annotations
 import os
 
@@ -9,120 +28,163 @@ from pydantic import Field
 
 
 class AzureSearchSettings(BaseSettings):
-    endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_SEARCH_ENDPOINT", ""))
-    index_name: str = Field(default_factory=lambda: os.getenv("AZURE_SEARCH_INDEX", os.getenv("PDF_INDEX_NAME", "pdf-index-v2")))
+    """Configuration for Azure Search / Cognitive Search integration.
+
+    Attributes
+    ----------
+    endpoint:
+        The Azure Cognitive Search service endpoint, typically of the form
+        "https://<service-name>.search.windows.net". Falls back to an empty
+        string if the environment variable is not set.
+    index_name:
+        The name of the search index to target. Resolution order:
+        1. AZURE_SEARCH_INDEX
+        2. PDF_INDEX_NAME
+        3. Defaults to "pdf-index-v2"
+
+    Doctests
+    --------
+    The examples below manipulate os.environ explicitly so doctests stay
+    deterministic when run in different environments:
+
+    >>> import os
+    >>> os.environ.pop("AZURE_SEARCH_INDEX", None)
+    >>> os.environ.pop("PDF_INDEX_NAME", None)
+    >>> AzureSearchSettings().index_name
+    'pdf-index-v2'
+    >>> os.environ['AZURE_SEARCH_INDEX'] = 'search-index-123'
+    >>> AzureSearchSettings().index_name
+    'search-index-123'
+    >>> os.environ.pop('AZURE_SEARCH_INDEX', None)
+    """
+
+    endpoint: str = Field(
+        default_factory=lambda: os.getenv("AZURE_SEARCH_ENDPOINT", "")
+    )
+    index_name: str = Field(
+        default_factory=lambda: os.getenv("AZURE_SEARCH_INDEX", os.getenv("PDF_INDEX_NAME", "pdf-index-v2"))
+    )
 
 
-class AzureOpenAISettings(BaseSettings):
-    endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_ENDPOINT", os.getenv("AZURE_FOUNDRY_URL", "")))
-    chat_deployment: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT", ""))
+class AzureFoundrySettings(BaseSettings):
+    """Configuration for the Foundry / OpenAI-like endpoint.
+
+    Attributes
+    ----------
+    openai_endpoint:
+        Endpoint used for OpenAI-compatible API calls (e.g. Azure OpenAI).
+        Falls back to AZURE_FOUNDRY_URL when AZURE_OPENAI_ENDPOINT is not set.
+    foundry_endpoint:
+        URL for the Foundry service.
+    services_endpoint:
+        Generic services endpoint (used by some deployments).
+    chat_model:
+        Default chat model name used for chat completions.
+    embedding_model:
+        Default model name used to generate embeddings.
+
+    Doctests
+    --------
+    >>> import os
+    >>> os.environ.pop("AZURE_OPENAI_ENDPOINT", None)
+    >>> os.environ.pop("AZURE_FOUNDRY_URL", None)
+    >>> from config.settings import AzureFoundrySettings
+    >>> AzureFoundrySettings().openai_endpoint
+    ''
+    >>> os.environ['AZURE_FOUNDRY_URL'] = 'https://foundry.example'
+    >>> AzureFoundrySettings().openai_endpoint
+    'https://foundry.example'
+    >>> os.environ.pop('AZURE_FOUNDRY_URL', None)
+    """
+
+    openai_endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_ENDPOINT", os.getenv("AZURE_FOUNDRY_URL", "")))
+    foundry_endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_FOUNDRY_URL", ""))
+    services_endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_SERVICES_ENDPOINT", ""))
+    chat_model: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_CHAT_MODEL", ""))
     embedding_model: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_EMBEDDING_MODEL", ""))
+    embedding_dimensions: int = Field(default_factory=lambda: int(os.getenv("AZURE_OPENAI_EMBEDDING_DIMENSIONS", 1536)))
+    azure_foundry_key: str = Field(default_factory=lambda: os.getenv("AZURE_FOUNDRY_KEY", ""))
 
 
-class StorageSettings(BaseSettings):
+class BlobConfig(BaseSettings):
+    """Configuration for Azure Blob Storage usage.
+
+    Attributes
+    ----------
+    account_url:
+        Account URL for the storage account (e.g. "https://<account>.blob.core.windows.net").
+    container_name:
+        Source container name (default "pdf-source").
+    artifacts_container:
+        Container used for artifacts (default "artifacts").
+
+    Doctests
+    --------
+    >>> import os
+    >>> os.environ.pop("AZURE_BLOB_CONTAINER_SOURCE", None)
+    >>> os.environ.pop("AZURE_BLOB_CONTAINER_ARTIFACTS", None)
+    >>> from config.settings import BlobConfig
+    >>> BlobConfig().container_name
+    'pdf-source'
+    >>> os.environ['AZURE_BLOB_CONTAINER_SOURCE'] = 'custom-source'
+    >>> BlobConfig().container_name
+    'custom-source'
+    >>> os.environ.pop('AZURE_BLOB_CONTAINER_SOURCE', None)
+    """
+
     account_url: str = Field(default_factory=lambda: os.getenv("AZURE_STORAGE_ACCOUNT_URL", ""))
-    source_container: str = Field(default_factory=lambda: os.getenv("AZURE_BLOB_CONTAINER_SOURCE", "pdf-source"))
+    container_name: str = Field(default_factory=lambda: os.getenv("AZURE_BLOB_CONTAINER_SOURCE", "pdf-source"))
     artifacts_container: str = Field(default_factory=lambda: os.getenv("AZURE_BLOB_CONTAINER_ARTIFACTS", "artifacts"))
 
 
-class TranslatorSettings(BaseSettings):
-    region: str = Field(default_factory=lambda: os.getenv("AZURE_TRANSLATOR_REGION", ""))
-    endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_TRANSLATOR_ENDPOINT", ""))
-
-
 class AppSettings(BaseSettings):
+    """Aggregate application settings.
+
+    Attributes
+    ----------
+    search:
+        Instance of [`AzureSearchSettings`](apps/text_generation/src/config/settings.py).
+    foundry:
+        Instance of [`AzureFoundrySettings`](apps/text_generation/src/config/settings.py).
+    storage:
+        Instance of [`BlobConfig`](apps/text_generation/src/config/settings.py).
+
+    Notes
+    -----
+    The nested settings are constructed by default_factory to ensure each
+    namespace is validated independently by pydantic.
+
+    Doctests
+    --------
+    >>> import os
+    >>> os.environ.pop("AZURE_SEARCH_INDEX", None)
+    >>> from config.settings import AppSettings
+    >>> s = AppSettings()
+    >>> hasattr(s, 'search') and hasattr(s, 'foundry') and hasattr(s, 'storage')
+    True
+    """
+
     search: AzureSearchSettings = Field(default_factory=AzureSearchSettings)
-    openai: AzureOpenAISettings = Field(default_factory=AzureOpenAISettings)
-    storage: StorageSettings = Field(default_factory=StorageSettings)
-    translator: TranslatorSettings = Field(default_factory=TranslatorSettings)
+    foundry: AzureFoundrySettings = Field(default_factory=AzureFoundrySettings)
+    storage: BlobConfig = Field(default_factory=BlobConfig)
 
     class Config:
         env_prefix = ""  # explicit field env names
 
 
 def load_settings() -> AppSettings:
+    """Create and return the application settings.
+
+    This helper constructs an `AppSettings` instance, which in turn reads
+    environment variables and applies defaults. Prefer calling this helper
+    at application startup for clarity and for potential future hooks.
+
+    Doctest
+    -------
+    >>> import os
+    >>> os.environ.pop("AZURE_OPENAI_CHAT_MODEL", None)
+    >>> from config.settings import load_settings, AppSettings
+    >>> isinstance(load_settings(), AppSettings)
+    True
+    """
     return AppSettings()
-
-# --- Legacy compatibility (migrated from deleted modules) ---
-class FoundryAuthConfig(BaseSettings):
-    api_key: str = Field(default_factory=lambda: os.getenv("AZURE_FOUNDRY_KEY", ""))
-
-
-class ChatConfig(BaseSettings):
-    endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_FOUNDRY_URL", ""))
-    deployment: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT", ""))
-    auth: FoundryAuthConfig = Field(default_factory=FoundryAuthConfig)
-
-
-class EmbeddingConfig(BaseSettings):
-    endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_EMBEDDING_ENDPOINT", ""))
-    model: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_EMBEDDING_MODEL", ""))
-    dimensions: int = Field(default_factory=lambda: int(os.getenv("EMBED_DIM", "1024")))
-    auth: FoundryAuthConfig = Field(default_factory=FoundryAuthConfig)
-
-
-class EmbeddingVectorizerConfig(BaseSettings):
-    endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_EMBEDDING_VECTORIZER_ENDPOINT", ""))
-    model: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_EMBEDDING_VECTORIZER_MODEL", ""))
-    deployment: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_EMBEDDING_VECTORIZER_DEPLOYMENT", ""))
-
-
-class SearchConfigLegacy(BaseSettings):
-    endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_SEARCH_ENDPOINT", ""))
-    key: str = Field(default_factory=lambda: os.getenv("AZURE_SEARCH_API_KEY", ""))
-    index_name: str = Field(default_factory=lambda: os.getenv("PDF_INDEX_NAME", "pdf-index-v2"))
-
-
-class PDFIngestionConfig(BaseSettings):
-    folder: str = Field(default_factory=lambda: os.getenv("PDF_FOLDER", ""))
-
-
-class AppConfigBundle(BaseSettings):
-    search: SearchConfigLegacy = Field(default_factory=SearchConfigLegacy)
-    embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
-    embedding_vectorizer: EmbeddingVectorizerConfig = Field(default_factory=EmbeddingVectorizerConfig)
-    chat: ChatConfig = Field(default_factory=ChatConfig)
-    pdf: PDFIngestionConfig = Field(default_factory=PDFIngestionConfig)
-    auth: FoundryAuthConfig = Field(default_factory=FoundryAuthConfig)
-
-    @classmethod
-    def load(cls) -> "AppConfigBundle":
-        return cls()
-
-
-class AppConfigAdapter:
-    def __init__(self, bundle: AppConfigBundle):
-        self._b = bundle
-
-    @property
-    def search_service_endpoint(self) -> str: return self._b.search.endpoint
-    @property
-    def search_service_key(self) -> str: return self._b.search.key
-    @property
-    def pdf_index_name(self) -> str: return self._b.search.index_name
-    @property
-    def pdf_folder(self) -> str: return self._b.pdf.folder
-    @property
-    def azure_foundry_key(self) -> str: return self._b.auth.api_key
-    @property
-    def azure_foundry_url(self) -> str: return self._b.chat.endpoint
-    @property
-    def chat_deployment(self) -> str: return self._b.chat.deployment
-    @property
-    def embedding_endpoint(self) -> str: return self._b.embedding.endpoint
-    @property
-    def embedding_model(self) -> str: return self._b.embedding.model
-    @property
-    def embedding_dimensions(self) -> int: return self._b.embedding.dimensions
-    @property
-    def embedding_vectorizer_endpoint(self) -> str: return self._b.embedding_vectorizer.endpoint
-    @property
-    def embedding_vectorizer_model(self) -> str: return self._b.embedding_vectorizer.model
-    @property
-    def embedding_vectorizer_deployment(self) -> str: return self._b.embedding_vectorizer.deployment
-
-
-def load_app_config(compat: bool = True):
-    bundle = AppConfigBundle.load()
-    return (bundle, AppConfigAdapter(bundle)) if compat else bundle
-

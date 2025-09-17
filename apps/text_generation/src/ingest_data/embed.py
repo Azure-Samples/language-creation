@@ -1,41 +1,41 @@
 from __future__ import annotations
 
-import os
-import re
-import json
-import glob
-import asyncio
+from azure.ai.inference.models import EmbeddingsResult
+
+"""Embedding helpers for generating vector embeddings.
+
+The EmbeddingService class wraps an Azure EmbeddingsClient and provides a
+convenient async `embed` method that returns a fixed-size vector of floats.
+
+Doctest examples (run with a Python interpreter):
+
+>>> class DummyConfig:
+...     def __init__(self):
+...         class F:
+...             embedding_model = None
+...             azure_foundry_key = None
+...             openai_endpoint = ''
+...             embedding_dimensions = 4
+...         self.foundry = F()
+>>> svc = EmbeddingService(DummyConfig())
+>>> svc._client is None
+True
+>>> import asyncio
+>>> asyncio.run(svc.embed("")) == [0.0, 0.0, 0.0, 0.0]
+True
+"""
+
 import logging
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Optional
 
 from dotenv import find_dotenv, load_dotenv
-from pypdf import PdfReader
-
-import semantic_kernel as sk
-from semantic_kernel.agents import ChatCompletionAgent  # pylint: disable=no-name-in-module
-from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
-from semantic_kernel.connectors.ai import FunctionChoiceBehavior
-from semantic_kernel.functions.kernel_arguments import KernelArguments
 
 from azure.core.credentials import AzureKeyCredential
-from azure.search.documents import SearchClient
-from azure.search.documents.indexes import SearchIndexClient
-from azure.search.documents.indexes.models import (
-    SearchIndex,
-    SearchField,
-    SearchFieldDataType,
-    VectorSearch,
-    HnswAlgorithmConfiguration,
-    VectorSearchProfile,
-    SemanticConfiguration,
-    SemanticSearch,
-    SemanticPrioritizedFields,
-    SemanticField,
-    AzureOpenAIVectorizer,
-    AzureOpenAIVectorizerParameters,
-)
-from azure.ai.inference import EmbeddingsClient
+from azure.ai.inference.aio import EmbeddingsClient
 from azure.core.exceptions import HttpResponseError
+
+from src.config.settings import AppSettings
+
 
 load_dotenv(find_dotenv())
 logger = logging.getLogger(__name__)
@@ -43,36 +43,101 @@ logging.basicConfig(level=logging.INFO)
 
 
 class EmbeddingService:
-    def __init__(self, config: AppConfig):
-        self._config = config
+    """
+    Wrapper around an Azure EmbeddingsClient that provides a safe async
+    `embed` method returning a fixed-size list of floats.
+
+    Behavior:
+    - If there is no configured client or the input text is empty, the service
+      returns a vector filled with zeros sized to ``config.foundry.embedding_dimensions``.
+    - When the underlying client returns an embedding shorter than the
+      configured dimensions the result is padded with zeros.
+    - When the underlying client returns a longer embedding, it is truncated to
+      the configured dimensions.
+
+    Doctest examples (use a fake client to avoid network calls) ::
+        >>> class DummyConfig:
+        ...     def __init__(self):
+        ...         class F:
+        ...             embedding_model = 'm'
+        ...             azure_foundry_key = 'k'
+        ...             openai_endpoint = 'u'
+        ...             embedding_dimensions = 5
+        ...         self.foundry = F()
+        >>> svc = EmbeddingService(DummyConfig())
+        >>> import types, asyncio
+        >>> class FakeResp:
+        ...     def __init__(self, emb):
+        ...         self.data = [types.SimpleNamespace(embedding=emb)]
+        >>> class FakeClientShort:
+        ...     async def embed(self, model, input):
+        ...         return FakeResp([0.1, 0.2, 0.3])
+        >>> svc._client = FakeClientShort()
+        >>> asyncio.run(svc.embed('text')) == [0.1, 0.2, 0.3, 0.0, 0.0]
+        True
+
+        >>> class FakeClientLong:
+        ...     async def embed(self, model, input):
+        ...         return FakeResp([1,2,3,4,5,6,7])
+        >>> svc._client = FakeClientLong()
+        >>> asyncio.run(svc.embed('text')) == [1, 2, 3, 4, 5]
+        True
+    """
+
+    def __init__(self, config: AppSettings):
+        self._config = config.foundry
         self._client: Optional[EmbeddingsClient] = None
         try:
-            if config.embedding_endpoint and config.azure_foundry_key:
+            if self._config.embedding_model and self._config.azure_foundry_key:
                 self._client = EmbeddingsClient(
-                    endpoint=config.embedding_endpoint,
-                    credential=AzureKeyCredential(config.azure_foundry_key),
+                    endpoint=self._config.openai_endpoint,
+                    credential=AzureKeyCredential(self._config.azure_foundry_key),
                 )
         except (HttpResponseError, ValueError, OSError) as exc:  # pragma: no cover
             logger.warning("Falha inicializando EmbeddingsClient: %s", exc)
             self._client = None
 
-    async def embed(self, text: str) -> List[float]:
+    async def embed(self, text: str, dimensions: Optional[int] = None) -> list[float]:
+        """
+        Generate an embedding vector for the given text.
+
+        The method returns a list of floats with length exactly equal to
+        ``config.foundry.embedding_dimensions``. If the underlying service is
+        unavailable or the input text is falsey, a zero-vector of the required
+        length is returned.
+
+        Doctest examples (reuse the fake client pattern) ::
+            >>> class DummyConfig2:
+            ...     def __init__(self):
+            ...         class F:
+            ...             embedding_model = None
+            ...             azure_foundry_key = None
+            ...             openai_endpoint = ''
+            ...             embedding_dimensions = 3
+            ...         self.foundry = F()
+            >>> svc2 = EmbeddingService(DummyConfig2())
+            >>> import asyncio
+            >>> asyncio.run(svc2.embed('')) == [0.0, 0.0, 0.0]
+            True
+
+        Args:
+            text: Input text to embed.
+
+        Returns:
+            A fixed-size list of floats representing the embedding vector.
+        """
         if not text or not self._client:
             return [0.0] * self._config.embedding_dimensions
 
-        def _call_sync() -> List[float]:
-            try:
-                resp = self._client.embed(model=self._config.embedding_model, input=[text])  # type: ignore[attr-defined]
-                raw_vec = list(resp.data[0].embedding)  # type: ignore[index]
-                vec: List[float] = [float(v) for v in raw_vec]
-                dims = self._config.embedding_dimensions
-                if len(vec) < dims:
-                    vec.extend([0.0] * (dims - len(vec)))
-                elif len(vec) > dims:
-                    vec = vec[:dims]
-                return vec
-            except (HttpResponseError, ValueError, OSError) as exc:  # pragma: no cover
-                logger.error("Erro gerando embedding: %s", exc)
-                return [0.0] * self._config.embedding_dimensions
-
-        return await asyncio.to_thread(_call_sync)
+        try:
+            resp: EmbeddingsResult = await self._client.embed(model=self._config.embedding_model, input=[text])  # type: ignore[attr-defined]
+            embeddings_vector: list[float] = [float(v) for v in  resp.data[0].embedding]  # type: ignore[index]
+            dims: int = dimensions or self._config.embedding_dimensions
+            if len(embeddings_vector) < dims:
+                embeddings_vector.extend([0.0] * (dims - len(embeddings_vector)))
+            elif len(embeddings_vector) > dims:
+                del embeddings_vector[dims:]
+            return embeddings_vector
+        except (HttpResponseError, ValueError, OSError) as exc:  # pragma: no cover
+            logger.error("Erro gerando embedding: %s", exc)
+            return [0.0] * self._config.embedding_dimensions

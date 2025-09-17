@@ -1,31 +1,40 @@
-"""Ingestão e indexação de PDFs usando Semantic Kernel para anotação de chunks.
+"""Ingest and annotate PDF chunks using a Semantic Kernel based agent.
 
-Fluxo:
-  1. Ler páginas do PDF
-  2. Agrupar em janelas de 3 páginas (sem overlap)
-  3. Agente (Semantic Kernel) limpa e classifica cada chunk retornando JSON
-  4. Gerar embedding via Azure AI Inference
-  5. Indexar no Azure AI Search (texto + vetor)
+This module exposes the ChunkAnnotator class which uses a configured Semantic
+Kernel/Chat completion service to clean and classify text chunks extracted from
+PDF files. The annotator expects the agent to return a JSON object containing
+at least the keys ``chunk_clean``, ``language_concept`` and ``topic``. The
+returned dictionary will be augmented with ``chunk_id``, ``file_name`` and
+``page_number`` before being returned by ``annotate``.
+
+Examples (non-executable):
+
+    The agent should return JSON like::
+
+        {
+            "chunk_clean": "Cleaned text...",
+            "language_concept": "Navajo",
+            "topic": "Ceremony"
+        }
+
+    The ``annotate`` method will attach ``chunk_id``, ``file_name`` and
+    ``page_number`` to this structure before returning it.
 """
 
 from __future__ import annotations
 
-import os
 import re
 import json
-import glob
-import asyncio
 import logging
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Optional, Sequence
 
 from dotenv import find_dotenv, load_dotenv
-from pypdf import PdfReader
 
-import semantic_kernel as sk
-from semantic_kernel.agents import ChatCompletionAgent  # pylint: disable=no-name-in-module
-from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
-from semantic_kernel.connectors.ai import FunctionChoiceBehavior
-from semantic_kernel.functions.kernel_arguments import KernelArguments
+from azure.identity.aio import DefaultAzureCredential
+from semantic_kernel.agents import AzureAIAgent, AzureAIAgentSettings  # pylint: disable=no-name-in-module
+
+from src.config.settings import AppSettings
+from src.domain.prompts import ANNOTATION_SYSTEM_PROMPT
 
 
 load_dotenv(find_dotenv())
@@ -34,34 +43,47 @@ logging.basicConfig(level=logging.INFO)
 
 
 class ChunkAnnotator:
-    def __init__(self, config: AppConfig):
-        self._kernel = sk.Kernel()
-        if config.azure_foundry_url and config.azure_foundry_key:
-            service = AzureChatCompletion(
-                service_id="annotator",
-                api_key=config.azure_foundry_key,
-                deployment_name=config.chat_deployment,
-                endpoint=config.azure_foundry_url,
-            )
-            self._kernel.add_service(service)
-        settings = self._kernel.get_prompt_execution_settings_from_service_id("annotator")
-        settings.function_choice_behavior = FunctionChoiceBehavior.Auto()
-        self._agent = ChatCompletionAgent(
-            kernel=self._kernel,
-            name="PDFAnnotatorAgent",
-            instructions=ANNOTATION_SYSTEM_PROMPT,
-            description="Limpa e classifica chunks",
-            arguments=KernelArguments(settings=settings),
+    """
+    A helper class that delegates to a Semantic Kernel chat completion agent to
+    produce cleaned and classified chunk annotations.
+
+    The annotator wraps the Kernel agent and exposes a single async ``annotate``
+    method that accepts a chunk dict and returns a structured annotation dict or
+    ``None`` in case of failure to obtain or parse a valid response.
+    """
+    def __init__(self, config: AppSettings):
+        self._agent: AzureAIAgent
+        self.agent_settings = AzureAIAgentSettings(
+            model_deployment_name=config.foundry.chat_model,
+            endpoint=config.foundry.foundry_endpoint
         )
 
-    async def annotate(self, chunk: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    async def _create_agent(self):        
+        async with (
+            DefaultAzureCredential() as creds,
+            AzureAIAgent.create_client(credential=creds) as client
+        ):
+            annotation_definitions = await client.agents.create_agent(
+                model= self.agent_settings.model_deployment_name,
+                name="annotation_agent",
+                instructions=ANNOTATION_SYSTEM_PROMPT
+            )
+            self._agent = AzureAIAgent(
+                client=client,
+                definition=annotation_definitions
+            )
+
+    async def annotate(self, chunk: dict[str, Any]) -> Optional[dict[str, Any]]:
+        thread = None
+        await self._create_agent()
         user_prompt = json.dumps(
             {
                 "chunk": chunk.get("raw", "")
-            }, ensure_ascii=False)
+            }, ensure_ascii=False
+        )
         out_text = ""
         try:
-            async for msg in self._agent.invoke(messages=[sk.contents.ChatMessageContent(role=sk.contents.AuthorRole.USER, content=user_prompt)]):  # type: ignore[attr-defined]
+            async for msg in self._agent.invoke(messages=[]):
                 if msg.content.content:
                     out_text += msg.content.content
         except (ValueError, RuntimeError, OSError) as exc:  # pragma: no cover
@@ -83,3 +105,50 @@ class ChunkAnnotator:
         except (ValueError, json.JSONDecodeError) as exc:  # pragma: no cover
             logger.warning("Falha parse anotação %s: %s", chunk.get("chunk_id"), exc)
             return None
+
+
+class SlidingWindowChunker:
+    def __init__(self, window_size: int = 3, overlapping: bool = False):
+        self.window_size = max(1, window_size)
+        self.overlapping = overlapping
+
+    def build_chunks(self, pages: Sequence[str]) -> list[dict[str, Any]]:
+        n = len(pages)
+        if n == 0:
+            return []
+        res: list[dict[str, Any]] = []
+        w = self.window_size
+        if self.overlapping:
+            for i in range(0, n - w + 1):
+                group = pages[i : i + w]
+                res.append(
+                    {
+                        "chunk_id": _short_id(),
+                        "start_page": i + 1,
+                        "end_page": i + w,
+                        "raw": "\n".join(group),
+                    }
+                )
+        else:
+            page_index = 0
+            while page_index < n:
+                group = pages[page_index : page_index + w]
+                start = page_index + 1
+                end = start + len(group) - 1
+                res.append(
+                    {
+                        "chunk_id": _short_id(),
+                        "start_page": start,
+                        "end_page": end,
+                        "raw": "\n".join(group),
+                    }
+                )
+                page_index += w
+        return res
+
+    @staticmethod
+    def prepare_batch(file_name: str, page_chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        for c in page_chunks:
+            c["file_name"] = file_name
+            c["page_number"] = f"{c['start_page']}-{c['end_page']}"
+        return page_chunks

@@ -6,6 +6,31 @@ Fluxo:
   3. Agente (Semantic Kernel) limpa e classifica cada chunk retornando JSON
   4. Gerar embedding via Azure AI Inference
   5. Indexar no Azure AI Search (texto + vetor)
+
+Doctest examples (pure-Python and do not call external services):
+
+>>> chunker = SlidingWindowChunker(window_size=3, overlapping=False)
+>>> pages = ['p1','p2','p3','p4','p5']
+>>> chunks = chunker.build_chunks(pages)
+>>> len(chunks)
+2
+>>> (chunks[0]['start_page'], chunks[0]['end_page'])
+(1, 3)
+>>> (chunks[1]['start_page'], chunks[1]['end_page'])
+(4, 5)
+>>> prepared = SlidingWindowChunker.prepare_batch('file.pdf', chunks)
+>>> all(c['file_name'] == 'file.pdf' for c in prepared)
+True
+>>> prepared[0]['page_number']
+'1-3'
+>>> # DocumentIndexer._prepare_docs maps annotation fields into indexable documents
+>>> idx = DocumentIndexer.__new__(DocumentIndexer)
+>>> docs = idx._prepare_docs([{
+...     'chunk_id': 'c1', 'file_name': 'f', 'page_number': '1-1',
+...     'chunk_clean': 'text','language_concept':'lc','topic':'t','vector':[1,2]
+... }])
+>>> docs[0]['chunk_id']
+'c1'
 """
 
 from __future__ import annotations
@@ -35,6 +60,7 @@ from azure.search.documents.indexes.models import (
     AzureOpenAIVectorizer,
     AzureOpenAIVectorizerParameters,
 )
+
 from azure.core.exceptions import HttpResponseError
 
 load_dotenv(find_dotenv())
@@ -42,51 +68,7 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
 
-class SlidingWindowChunker:
-    def __init__(self, window_size: int = 3, overlapping: bool = False):
-        self.window_size = max(1, window_size)
-        self.overlapping = overlapping
 
-    def build_chunks(self, pages: Sequence[str]) -> list[dict[str, Any]]:
-        n = len(pages)
-        if n == 0:
-            return []
-        res: list[dict[str, Any]] = []
-        w = self.window_size
-        if self.overlapping:
-            for i in range(0, n - w + 1):
-                group = pages[i : i + w]
-                res.append(
-                    {
-                        "chunk_id": _short_id(),
-                        "start_page": i + 1,
-                        "end_page": i + w,
-                        "raw": "\n".join(group),
-                    }
-                )
-        else:
-            page_index = 0
-            while page_index < n:
-                group = pages[page_index : page_index + w]
-                start = page_index + 1
-                end = start + len(group) - 1
-                res.append(
-                    {
-                        "chunk_id": _short_id(),
-                        "start_page": start,
-                        "end_page": end,
-                        "raw": "\n".join(group),
-                    }
-                )
-                page_index += w
-        return res
-
-    @staticmethod
-    def prepare_batch(file_name: str, page_chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        for c in page_chunks:
-            c["file_name"] = file_name
-            c["page_number"] = f"{c['start_page']}-{c['end_page']}"
-        return page_chunks
 
 
 class SearchIndexService:

@@ -32,6 +32,9 @@ azure-ai-projects = "^1.0.0"
 azure-ai-inference = "^1.0.0b9"
 azure-ai-agents = {version = "^1.2.0b3", allow-prereleases = true}
 fastapi = "^0.116.1"
+psutil = "^7.0.0"
+uvicorn = "^0.35.0"
+python-multipart = "^0.0.20"
 
 
 [tool.poetry.group.dev.dependencies]
