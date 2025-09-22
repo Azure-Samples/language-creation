@@ -30,6 +30,8 @@ from typing import Optional
 
 from dotenv import find_dotenv, load_dotenv
 
+from semantic_kernel.functions.kernel_function_decorator import kernel_function
+
 from azure.core.credentials import AzureKeyCredential
 from azure.ai.inference.aio import EmbeddingsClient
 from azure.core.exceptions import HttpResponseError
@@ -85,18 +87,19 @@ class EmbeddingService:
     """
 
     def __init__(self, config: AppSettings):
-        self._config = config.foundry
+        self._config = config
         self._client: Optional[EmbeddingsClient] = None
         try:
-            if self._config.embedding_model and self._config.azure_foundry_key:
+            if self._config.foundry.embedding_model and self._config.azure_foundry_key:
                 self._client = EmbeddingsClient(
-                    endpoint=self._config.openai_endpoint,
-                    credential=AzureKeyCredential(self._config.azure_foundry_key),
+                    endpoint=self._config.foundry.openai_endpoint,
+                    credential=AzureKeyCredential(config.azure_foundry_key),
                 )
         except (HttpResponseError, ValueError, OSError) as exc:  # pragma: no cover
             logger.warning("Falha inicializando EmbeddingsClient: %s", exc)
             self._client = None
 
+    @kernel_function(name="embed", description="Generate an embedding vector for the given text.")
     async def embed(self, text: str, dimensions: Optional[int] = None) -> list[float]:
         """
         Generate an embedding vector for the given text.

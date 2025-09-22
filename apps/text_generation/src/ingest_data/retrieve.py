@@ -94,10 +94,10 @@ class AzureAISearchTool:
     def search(self, query: str) -> list[dict[str, Any]]:
         """
         Execute a search query against the Azure AI Search index.
-        
+
         Args:
             query (str): The search text query.
-            
+
         Returns:
             List[Dict[str, Any]]: A list of search result documents.
         """

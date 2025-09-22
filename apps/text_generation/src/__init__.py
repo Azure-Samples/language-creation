@@ -10,17 +10,15 @@ from logging.handlers import RotatingFileHandler
 from dotenv import load_dotenv
 
 
-def setup_logging():
+def setup_logging() -> logging.Logger:
     logger = logging.getLogger()
     logger.setLevel(logging.DEBUG)
-    
-    # Console handler
+
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(logging.WARNING)
     console_format = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
     console_handler.setFormatter(console_format)
-    
-    # File handler
+
     file_handler = RotatingFileHandler(
         "app.log", maxBytes=10*1024*1024, backupCount=5
     )
@@ -29,8 +27,7 @@ def setup_logging():
         '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
     )
     file_handler.setFormatter(file_format)
-    
-    # Add handlers
+
     logger.addHandler(console_handler)
     logger.addHandler(file_handler)
     

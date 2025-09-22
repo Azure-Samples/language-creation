@@ -64,6 +64,18 @@ class AzureSearchSettings(BaseSettings):
     index_name: str = Field(
         default_factory=lambda: os.getenv("AZURE_SEARCH_INDEX", os.getenv("PDF_INDEX_NAME", "pdf-index-v2"))
     )
+    azure_foundry_key: str = Field(
+        default_factory=lambda: os.getenv("AZURE_FOUNDRY_KEY", "")
+    )
+    embedding_vectorizer_endpoint: str = Field(
+        default_factory=lambda: os.getenv("AZURE_EMBEDDING_VECTORIZER_ENDPOINT", "")
+    )
+    embedding_vectorizer_model: str = Field(
+        default_factory=lambda: os.getenv("AZURE_EMBEDDING_VECTORIZER_MODEL", "")
+    )
+    embedding_vectorizer_deployment: str = Field(
+        default_factory=lambda: os.getenv("AZURE_EMBEDDING_VECTORIZER_DEPLOYMENT", "")
+    )
 
 
 class AzureFoundrySettings(BaseSettings):
@@ -97,13 +109,21 @@ class AzureFoundrySettings(BaseSettings):
     >>> os.environ.pop('AZURE_FOUNDRY_URL', None)
     """
 
-    openai_endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_ENDPOINT", os.getenv("AZURE_FOUNDRY_URL", "")))
-    foundry_endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_FOUNDRY_URL", ""))
-    services_endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_SERVICES_ENDPOINT", ""))
-    chat_model: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_CHAT_MODEL", ""))
-    embedding_model: str = Field(default_factory=lambda: os.getenv("AZURE_OPENAI_EMBEDDING_MODEL", ""))
-    embedding_dimensions: int = Field(default_factory=lambda: int(os.getenv("AZURE_OPENAI_EMBEDDING_DIMENSIONS", 1536)))
-    azure_foundry_key: str = Field(default_factory=lambda: os.getenv("AZURE_FOUNDRY_KEY", ""))
+    openai_endpoint: str = Field(
+        default_factory=lambda: os.getenv("AZURE_OPENAI_ENDPOINT", os.getenv("AZURE_FOUNDRY_URL", ""))
+    )
+    foundry_endpoint: str = Field(
+        default_factory=lambda: os.getenv("AZURE_FOUNDRY_URL", "")
+    )
+    services_endpoint: str = Field(
+        default_factory=lambda: os.getenv("AZURE_SERVICES_ENDPOINT", "")
+    )
+    chat_model: str = Field(
+        default_factory=lambda: os.getenv("AZURE_OPENAI_CHAT_MODEL", "")
+    )
+    embedding_model: str = Field(
+        default_factory=lambda: os.getenv("AZURE_OPENAI_EMBEDDING_MODEL", "")
+    )
 
 
 class BlobConfig(BaseSettings):
@@ -167,6 +187,8 @@ class AppSettings(BaseSettings):
     search: AzureSearchSettings = Field(default_factory=AzureSearchSettings)
     foundry: AzureFoundrySettings = Field(default_factory=AzureFoundrySettings)
     storage: BlobConfig = Field(default_factory=BlobConfig)
+    embedding_dimensions: int = Field(default_factory=lambda: int(os.getenv("AZURE_OPENAI_EMBEDDING_DIMENSIONS", 1536)))
+    azure_foundry_key: str = Field(default_factory=lambda: os.getenv("AZURE_FOUNDRY_KEY", ""))
 
     class Config:
         env_prefix = ""  # explicit field env names

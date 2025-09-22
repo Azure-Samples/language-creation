@@ -1,12 +1,7 @@
 # Moved from original `utils.py` (pure helpers retained)
-import uuid
 import time
 from contextlib import contextmanager
 from pathlib import Path
-
-
-def _short_id() -> str:
-    return uuid.uuid4().hex[:8]
 
 
 @contextmanager
