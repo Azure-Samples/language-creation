@@ -7,7 +7,11 @@ import logging
 import sys
 from logging.handlers import RotatingFileHandler
 
-from dotenv import load_dotenv
+try:  # pragma: no cover - optional dependency for local tooling
+    from dotenv import load_dotenv  # type: ignore[import-not-found]
+except ImportError:  # pragma: no cover - provide fallback
+    def load_dotenv(*args, **kwargs):  # type: ignore[override]
+        return False
 
 
 def setup_logging() -> logging.Logger:
@@ -15,7 +19,6 @@ def setup_logging() -> logging.Logger:
     logger.setLevel(logging.DEBUG)
 
     console_handler = logging.StreamHandler(sys.stdout)
-    console_handler.setLevel(logging.WARNING)
     console_format = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
     console_handler.setFormatter(console_format)
 
@@ -37,4 +40,5 @@ logger = setup_logging()
 logger.info(f"{__app__} - {__author__} - Version: {__version__} initialized")
 
 env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
-load_dotenv(dotenv_path=env_path)
+if not load_dotenv(dotenv_path=env_path):  # pragma: no cover - optional env file
+    logger.debug("dotenv skipped or not found at %s", env_path)

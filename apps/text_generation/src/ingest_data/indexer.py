@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-import re
-import json
 import logging
+import os
+from string import Template
 from typing import Any, Dict, List, Optional
 
 from dotenv import find_dotenv, load_dotenv
 
 from azure.core.credentials import AzureKeyCredential
+from azure.core.exceptions import HttpResponseError
 from azure.search.documents import SearchClient
 from azure.search.documents.indexes import SearchIndexClient
 from azure.search.documents.indexes.models import (
@@ -26,11 +27,20 @@ from azure.search.documents.indexes.models import (
 )
 
 from azure.core.exceptions import HttpResponseError
-from azure.identity.aio import DefaultAzureCredential
-from semantic_kernel.agents import AzureAIAgent, AzureAIAgentSettings, AzureAIAgentThread  # pylint: disable=no-name-in-module
+from azure.identity import DefaultAzureCredential
+import semantic_kernel as sk
+from semantic_kernel.agents import AgentThread, ChatCompletionAgent  # pylint: disable=no-name-in-module
+from semantic_kernel.connectors.ai import FunctionChoiceBehavior
+from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
+from semantic_kernel.contents.utils.author_role import AuthorRole
+from semantic_kernel.exceptions import AgentInvokeException
+from semantic_kernel.functions.kernel_arguments import KernelArguments
 
 from src.config.settings import AppSettings
 from src.domain.prompts import ANNOTATION_SYSTEM_PROMPT
+from src.ingest_data.chunker import SemanticChunker, DocumentChunkingPlugin
+from domain.cosmos_store import make_cosmos_store
+from src.ingest_data.retrieve import PDFLoader
 
 
 load_dotenv(find_dotenv())
@@ -109,7 +119,7 @@ class SearchIndexService:
                 facetable=True,
                 retrievable=True,
             ),
-            # Campo vetorial: Azure Search exige searchable=True para campos de vetor
+
             SearchField(
                 name="vector",
                 type=SearchFieldDataType.Collection(SearchFieldDataType.Single),
@@ -152,7 +162,10 @@ class SearchIndexService:
             ]
         )
         index = SearchIndex(
-            name=index_name, fields=fields, vector_search=vector_search, semantic_search=semantic
+            name=index_name,
+            fields=fields,
+            vector_search=vector_search,
+            semantic_search=semantic
         )
         try:
             client.create_or_update_index(index)
@@ -184,65 +197,121 @@ class AgenticIndexer:
     The annotator wraps the Kernel agent and exposes a single async ``annotate``
     method that accepts a chunk dict and returns a structured annotation dict or
     ``None`` in case of failure to obtain or parse a valid response.
+
+    This extended version additionally exposes a higher-level async
+    `index_document` method which:
+      - Loads a document from the local filesystem (or accepts text with page
+        separators),
+      - Splits the document into pages,
+      - Produces per-page summaries and a page-level keep/remove decision,
+      - Builds chunks from the pages (using SemanticChunker) and annotates them
+        with the agent, and
+      - Pushes the resulting annotated documents to Azure AI Search via
+        SearchIndexService.
+
+    The heuristics used for summarization and keep/remove decisions are
+    conservative: summaries are at most half the original page length and a
+    page is discarded if it contains essentially no informational text.
+
+    Examples
+    --------
+    >>> # The following example is demonstrational and will not execute here
+    >>> # because it depends on Azure credentials and the live agent. It shows
+    >>> # the intended high-level call pattern.
+    >>> # indexer = AgenticIndexer(AppSettings())
+    >>> # asyncio.run(indexer.index_document('some_document.txt', 'my-index'))
+    >>> None
     """
+
     def __init__(self, config: AppSettings):
-        self._agent: AzureAIAgent
-        self.agent_settings = AzureAIAgentSettings(
-            model_deployment_name=config.foundry.chat_model,
-            endpoint=config.foundry.foundry_endpoint
+        self._config = config
+        self._search_service = SearchIndexService(config)
+        self._service_id = "annotation"
+        self._api_version = os.getenv("AZURE_OPENAI_API_VERSION", "2024-12-01-preview")
+        endpoint = config.foundry.openai_endpoint or config.foundry.foundry_endpoint
+        if not endpoint:
+            raise RuntimeError("Endpoint do Foundry/Azure OpenAI ausente")
+        if not config.foundry.chat_model:
+            raise RuntimeError("Modelo de chat da Azure OpenAI não configurado")
+        self._endpoint = endpoint
+        self._credential = DefaultAzureCredential()
+
+    def _build_agent(self, chunker: SemanticChunker) -> ChatCompletionAgent:
+        kernel = sk.Kernel()
+        kernel.add_service(
+            AzureChatCompletion(
+                service_id=self._service_id,
+                endpoint=self._endpoint,
+                deployment_name=self._config.foundry.chat_model,
+                api_version=self._api_version,
+                credential=self._credential,
+            )
+        )
+        kernel.add_plugin(DocumentChunkingPlugin(chunker=chunker, cosmos_store=make_cosmos_store()), "DocumentChunkingPlugin")
+        kernel.add_plugin(PDFLoader(), "PDFLoader")
+
+        settings = kernel.get_prompt_execution_settings_from_service_id(service_id=self._service_id)
+        settings.function_choice_behavior = FunctionChoiceBehavior.Auto()
+
+        return ChatCompletionAgent(
+            kernel=kernel,
+            name="annotation_agent",
+            description="Anota chunks para indexação",
+            instructions=ANNOTATION_SYSTEM_PROMPT,
+            arguments=KernelArguments(settings=settings),
         )
 
-    async def _get_or_create_agent(self, agent_id: Optional[str] = None) -> None:
-        if getattr(self, "_agent", None) is not None:
-            return
+    async def annotate(
+            self,
+            objective: str,
+            files: dict[str, Any],
+            agent_id: Optional[str] = None
+        ) -> Optional[dict[str, Any]]:
 
-        async with DefaultAzureCredential() as creds, AzureAIAgent.create_client(credential=creds) as client:
-            if agent_id:
-                try:
-                    definitions = await client.agents.get_agent(agent_id=agent_id)
-                    self._agent = AzureAIAgent(client=client, definition=definitions)
-                    return
-                except Exception as exc:  # pragma: no cover
-                    logger.warning("Erro carregando agente %s: %s — criando agente de anotação", agent_id, exc)
-            try:
-                annotation_definitions = await client.agents.create_agent(
-                    model=self.agent_settings.model_deployment_name,
-                    name="annotation_agent",
-                    instructions=ANNOTATION_SYSTEM_PROMPT
-                )
-                self._agent = AzureAIAgent(client=client, definition=annotation_definitions)
-            except Exception as exc:  # pragma: no cover
-                logger.error("Erro criando agente de anotação: %s", exc)
+        if agent_id:
+            logger.warning("agent_id fornecido será ignorado ao usar ChatCompletionAgent")
 
-    async def annotate(self, chunk: dict[str, Any]) -> Optional[dict[str, Any]]:
-        thread: AzureAIAgentThread
-        await self._get_or_create_agent()
-        user_prompt = json.dumps(
-            {
-                "chunk": chunk.get("raw", "")
-            }, ensure_ascii=False
-        )
+        user_prompts: list[str] = [
+            Template("""
+            Você deve fazer a indexação do arquivo ${file} com o objetivo de ${objective}
+            """).safe_substitute(file=file, objective=objective)
+            for file in files.values()
+        ]
+        if not user_prompts:
+            return None
+
+        chunker = SemanticChunker()
+        agent = self._build_agent(chunker)
+
         out_text = ""
+        last_thread: AgentThread | None = None
         try:
-            async for msg in self._agent.invoke(messages=[]):
-                if msg.content.content:
-                    out_text += msg.content.content
-        except (ValueError, RuntimeError, OSError) as exc:  # pragma: no cover
+            async for item in agent.invoke(messages=user_prompts):  #type: ignore
+                message = item.message
+                if message and message.role == AuthorRole.ASSISTANT:
+                    content_text = message.content or ""
+                    if content_text:
+                        logger.info("Agente respondeu: %s", content_text)
+                        out_text += content_text
+                last_thread = item.thread
+        except (ValueError, RuntimeError, OSError, AgentInvokeException) as exc:  # pragma: no cover
             logger.error("Erro invocando agente: %s", exc)
-            return None
+        except HttpResponseError as exc:  # pragma: no cover
+            logger.error("Erro invocando agente: %s", exc)
+        finally:
+            if last_thread is not None:
+                try:
+                    await last_thread.delete()
+                except AgentInvokeException as exc:  # pragma: no cover
+                    logger.debug("Falha ao limpar thread do agente: %s", exc)
+
         cleaned = out_text.strip()
-        if cleaned.startswith("```"):
-            cleaned = re.sub(r"^```[a-zA-Z0-9]*", "", cleaned).strip()
-        if cleaned.endswith("```"):
-            cleaned = cleaned[:-3].strip()
-        try:
-            data = json.loads(cleaned)
-            if not all(k in data for k in ("chunk_clean", "language_concept", "topic")):
-                raise ValueError("Campos obrigatórios ausentes")
-            data["chunk_id"] = chunk["chunk_id"]
-            data["file_name"] = chunk.get("file_name")
-            data["page_number"] = chunk.get("page_number")
-            return data
-        except (ValueError, json.JSONDecodeError) as exc:  # pragma: no cover
-            logger.warning("Falha parse anotação %s: %s", chunk.get("chunk_id"), exc)
+        if not cleaned:
             return None
+        import json  # local import to avoid overhead if unused
+        if (cleaned.startswith('{') and cleaned.endswith('}')) or (cleaned.startswith('[') and cleaned.endswith(']')):
+            try:  # pragma: no cover - best effort
+                return json.loads(cleaned)
+            except Exception:  # Fallback to raw text container
+                return {"raw": cleaned}
+        return {"raw": cleaned}

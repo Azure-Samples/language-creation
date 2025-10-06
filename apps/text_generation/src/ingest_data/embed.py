@@ -133,7 +133,8 @@ class EmbeddingService:
             return [0.0] * self._config.embedding_dimensions
 
         try:
-            resp: EmbeddingsResult = await self._client.embed(model=self._config.embedding_model, input=[text])  # type: ignore[attr-defined]
+            async with self._client as client:
+                resp: EmbeddingsResult = await client.embed(model=self._config.embedding_model, input=[text])  # type: ignore[attr-defined]
             embeddings_vector: list[float] = [float(v) for v in  resp.data[0].embedding]  # type: ignore[index]
             dims: int = dimensions or self._config.embedding_dimensions
             if len(embeddings_vector) < dims:

@@ -157,6 +157,16 @@ class BlobConfig(BaseSettings):
     artifacts_container: str = Field(default_factory=lambda: os.getenv("AZURE_BLOB_CONTAINER_ARTIFACTS", "artifacts"))
 
 
+class CosmosSettings(BaseSettings):
+    """Configuration for Azure Cosmos DB persistence."""
+
+    endpoint: str = Field(default_factory=lambda: os.getenv("COSMOS_DB_ENDPOINT", ""))
+    database_name: str = Field(default_factory=lambda: os.getenv("COSMOS_DATABASE_ORIGINAL", ""))
+    container_name: str = Field(default_factory=lambda: os.getenv("COSMOS_CONTAINER", ""))
+    key: str = Field(default_factory=lambda: os.getenv("COSMOS_DB_KEY", ""))
+    partition_key: str = Field(default_factory=lambda: os.getenv("COSMOS_PARTITION_KEY", ""))
+
+
 class AppSettings(BaseSettings):
     """Aggregate application settings.
 
@@ -187,6 +197,7 @@ class AppSettings(BaseSettings):
     search: AzureSearchSettings = Field(default_factory=AzureSearchSettings)
     foundry: AzureFoundrySettings = Field(default_factory=AzureFoundrySettings)
     storage: BlobConfig = Field(default_factory=BlobConfig)
+    cosmos: CosmosSettings = Field(default_factory=CosmosSettings)
     embedding_dimensions: int = Field(default_factory=lambda: int(os.getenv("AZURE_OPENAI_EMBEDDING_DIMENSIONS", 1536)))
     azure_foundry_key: str = Field(default_factory=lambda: os.getenv("AZURE_FOUNDRY_KEY", ""))
 

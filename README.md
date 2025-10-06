@@ -1,57 +1,297 @@
-# Project Name
+# Language Creation Platform
 
-(short, 1-3 sentenced, description of the project)
+**Applied AI pipelines for building, evaluating, and deploying indigenous / low‑resource language assets using Azure OpenAI & Azure Cognitive Services.**
 
-## Features
+Modules for text generation, transliteration, translation, speech (STT / TTS) and infra-as-code (Bicep / Terraform) to stand up an end‑to‑end experimentation & deployment environment.
 
-This project framework provides the following features:
+---
 
-* Feature 1
-* Feature 2
-* ...
+## 🚀 Overview
+Many indigenous and low‑resource languages lack robust digital corpora and tooling. This repository provides a modular, testable sandbox to:
 
-## Getting Started
+* Ingest & chunk documents / transcripts
+* Generate candidate transliterations & evaluations
+* Run text generation prompts with systematic treatment control
+* Translate and synthesize speech (planned / in-progress modules)
+* Persist intermediate artefacts (JSONL / Blob) for reproducibility
+* Deploy required Azure resources via Bicep or Terraform
 
-### Prerequisites
+All application code favors:
+* Python 3.11+
+* Azure SDKs with `DefaultAzureCredential`
+* Small, composable, side‑effect isolated functions
+* Dataclasses for domain models; Pydantic only at boundaries (settings / I/O)
 
-(ideally very short, if any)
+---
 
-- OS
-- Library version
-- ...
+## 📁 Repository Structure
 
-### Installation
+```text
+apps/
+	speech_to_text/        # (Placeholder / future expansion for STT pipeline)
+	text_generation/       # Active Python app for transliteration & prompt pipelines
+	text_to_speech/        # (Placeholder / future TTS synthesis modules)
+	translation/           # (Placeholder / future translation pipelines)
+configs/                 # App‑level configuration (override / environment specific)
+infra/
+	bicep/                 # Azure Bicep templates (authoritative infra-as-code)
+	terraform/             # Terraform templates (alternative IaC flavor)
+	src/                   # Rust helper tooling (if any future infra utilities)
+libs/                    # (Reserved for shared Python / Rust libraries)
+scripts/                 # Helper scripts (data, ops, maintenance)
+```
 
-(ideally very short)
+Key active code today lives in `apps/text_generation/src`:
 
-- npm install [package name]
-- mvn install
-- ...
+| File / Dir | Purpose |
+|------------|---------|
+| `main.py` | Entry point / CLI orchestration for generation tasks |
+| `configurations.py` | Settings & environment loading (Pydantic / dataclass hybrids) |
+| `blob.py` | Azure Blob Storage adapter utilities |
+| `prompts.py` | Prompt templates & few‑shot scaffolds |
+| `treatment.py` | Experimental “treatment” abstraction for controlled prompt variants |
+| `utils.py` | Cross‑cutting helpers (logging, file IO, etc.) |
+| `domain/` | Domain model dataclasses (dialogue, transliteration artefacts, scoring) |
+| `ingest_data/` | Ingestion / chunking scripts (PDF, text corpora) |
+| `pipelines/` | Orchestrated multi‑step pipelines (generation, evaluation) |
+| `tests/` | Pytest-based unit tests (add here!) |
+| `transliterations/` | Produced JSON artefacts and progressive conversation logs |
 
-### Quickstart
-(Add steps to get up and running quickly)
+---
 
-1. git clone [repository clone url]
-2. cd [repository name]
-3. ...
+## 🧩 Core Concepts
+* **Chunk** – A window of pages or sentences used for context retrieval & indexing.
+* **Dialogue** – Ordered role-based utterances (system / user / assistant) for generation.
+* **Transliteration** – Produced candidate in target writing system / orthography.
+* **Evaluation** – Numeric + qualitative judgement of produced transliterations.
+* **Treatment** – A controlled variant of a prompt or parameter setting under test.
 
+---
 
-## Demo
+## 🔧 Prerequisites
+| Component | Requirement |
+|-----------|-------------|
+| Python | 3.11+ (recommend 3.11.x) |
+| Package Manager | Poetry (preferred) OR editable install fallback |
+| Azure Subscription | Required for deploying infra + using Azure OpenAI / Cognitive Services |
+| Azure CLI | `az login` for local credential chain |
+| Permissions | Ability to create resource group, storage, Azure OpenAI, AI Search (optional) |
 
-A demo app is included to show how to use the project.
+Ensure you can obtain a token via DefaultAzureCredential:
 
-To run the demo, follow these steps:
+```pwsh
+az login
+az account show
+```
 
-(Add steps to start up the demo)
+---
 
-1.
-2.
-3.
+## 🛠️ Installation (Text Generation App)
 
-## Resources
+Clone & bootstrap:
 
-(Any additional resources or related projects)
+```pwsh
+git clone https://github.com/Azure-Samples/language-creation.git
+cd language-creation/apps/text_generation
+poetry install  # or: pip install -e .
+```
 
-- Link to supporting information
-- Link to similar sample
-- ...
+Activate environment (Poetry):
+
+```pwsh
+poetry shell
+```
+
+If using `pip` fallback at repo root:
+
+```pwsh
+pip install -e apps/text_generation
+```
+
+---
+
+## ⚙️ Configuration
+The application resolves settings from (priority order):
+1. Environment variables
+2. `.env` file (if implemented) / local overrides in `configs/text_generation/`
+3. Sensible defaults inside `configurations.py`
+
+Typical environment variables:
+| Variable | Description |
+|----------|-------------|
+| `AZURE_OPENAI_ENDPOINT` | Your Azure OpenAI endpoint URL |
+| `AZURE_OPENAI_API_VERSION` | Supported API version (e.g. 2024-05-01-preview) |
+| `AZURE_OPENAI_DEPLOYMENT` | Model deployment name (e.g. `gpt-4o-mini`) |
+| `AZURE_STORAGE_ACCOUNT` | Blob Storage account name |
+| `AZURE_STORAGE_CONTAINER` | Blob container for artefacts |
+| `AZURE_COG_SERVICES_REGION` | Region for cognitive services endpoints |
+
+Create a local `.env` (do not commit secrets):
+
+```
+AZURE_OPENAI_ENDPOINT=https://<your-openai>.openai.azure.com/
+AZURE_OPENAI_DEPLOYMENT=gpt-4o-mini
+AZURE_OPENAI_API_VERSION=2024-05-01-preview
+AZURE_STORAGE_ACCOUNT=<acct>
+AZURE_STORAGE_CONTAINER=transliterations
+```
+
+`DefaultAzureCredential` will automatically try (in order) environment, managed identity, Visual Studio / VS Code, Azure CLI, etc.
+
+---
+
+## ▶️ Running Pipelines
+While a unified CLI runner is evolving, a common pattern from `apps/text_generation` root:
+
+```pwsh
+poetry run python -m src.main --help
+```
+
+Examples (illustrative; adjust to actual implemented arguments):
+
+```pwsh
+# Generate transliterations for a dialogue JSONL
+poetry run python -m src.main transliterate \
+	--input data/dialogues/example.jsonl \
+	--output transliterations/run_2025_09_24.jsonl
+
+# Evaluate previously generated transliterations
+poetry run python -m src.main evaluate --input transliterations/run_2025_09_24.jsonl
+```
+
+Artifacts accumulate in `transliterations/` with versioned naming (`transliteration_<session>.<step>.json`).
+
+---
+
+## 🧪 Testing
+
+```pwsh
+cd apps/text_generation
+poetry run pytest -q
+```
+
+Add new tests under `apps/text_generation/src/tests/` following the existing style; keep them fast and deterministic (mock network I/O). For integration tests requiring real Azure resources, gate with an env var (e.g. `RUN_INTEGRATION=1`).
+
+---
+
+## 🗂️ Data & Logs
+| Location | Purpose |
+|----------|---------|
+| `transliterations/*.json` | Generated intermediate & final outputs |
+| `transliterations/conversation_progress.jsonl` | Progressive logging of dialogues across steps |
+| `app.log` | Rotating / append log (ensure `.gitignore` if large) |
+
+Consider exporting curated datasets to Blob Storage via `blob.py` utilities for collaboration.
+
+---
+
+## 🏗️ Infrastructure as Code
+Two parallel stacks are provided; pick one per deployment to avoid drift:
+
+### Bicep (Primary)
+`infra/bicep/main.bicep` composes modules under `infra/bicep/modules/`.
+
+Deploy (example):
+
+```pwsh
+$rg = "lang-create-rg"
+$loc = "eastus"
+az group create -n $rg -l $loc
+az deployment group create -g $rg -f infra/bicep/main.bicep -p environment=dev
+```
+
+### Terraform (Alternative)
+In `infra/terraform/`:
+
+```pwsh
+cd infra/terraform
+terraform init
+terraform plan -out tfplan
+terraform apply tfplan
+```
+
+> Keep state secure (Azure Storage backend recommended); rotate secrets via Key Vault.
+
+---
+
+## 🔐 Security & Compliance
+* Never commit secrets—use Azure Key Vault + `DefaultAzureCredential`.
+* Enable audit logging on Storage & OpenAI usage.
+* Consider content filtering / abuse monitoring for generated text.
+* Isolate experimentation vs production resource groups.
+
+---
+
+## 🧭 Development Guidelines
+* Keep functions pure (no network / disk inside core logic where feasible).
+* Dataclasses for domain objects; serialize via helper functions.
+* Adopt “treatment” pattern for any experiment with prompt variants or temperature changes.
+* Limit PRs to < 400 changed lines (scaffold exceptions allowed).
+* Prefer incremental refactors (scaffold → adapters → pipelines → tests → hardening).
+
+---
+
+## 🗺️ Roadmap (Indicative)
+| Phase | Focus |
+|-------|-------|
+| 1 | Solidify text generation + transliteration evaluation loop |
+| 2 | Add translation pipeline with back‑translation quality checks |
+| 3 | Introduce STT/TTS (batch mode) with caching & alignment metadata |
+| 4 | Retrieval augmentation / vector indexing for context grounding |
+| 5 | Web or CLI UX polish & model evaluation dashboards |
+
+---
+
+## 🤝 Contributing
+1. Fork & branch from `main` (naming: `feature/<slug>` or `fix/<slug>`)
+2. Keep commits focused & descriptive
+3. Add / update tests for behavioral changes
+4. Run `pytest -q` before opening PR
+5. Provide brief rationale & screenshots / sample artefacts if relevant
+
+See `CONTRIBUTING.md` for fuller guidance (if present / to be expanded).
+
+---
+
+## 📝 License
+This project is licensed under the terms of the MIT License. See `LICENSE.md`.
+
+---
+
+## 🙋 FAQ (Quick Picks)
+| Question | Answer |
+|----------|--------|
+| Why both Bicep & Terraform? | Demonstrates equivalent IaC approaches—choose one to avoid drift. |
+| Where are prompts stored? | Centralized in `prompts.py` (consider externalizing to YAML later). |
+| How do I add a new model? | Add deployment in Azure OpenAI, expose its name via env var / config, update settings class. |
+| How do I persist artefacts? | Use `blob.py` helpers with `DefaultAzureCredential`; keep local copies under `transliterations/`. |
+
+---
+
+## 🔍 Troubleshooting
+| Symptom | Likely Cause | Fix |
+|---------|--------------|-----|
+| Credential error | Not logged into Azure CLI | `az login` then retry |
+| 403 on OpenAI call | Missing role / assignment | Assign Cognitive Services OpenAI User role |
+| Slow runs | Large context / high iteration prompts | Reduce chunk size or parallelize treatments |
+| Terraform drift | Mixed IaC usage | Standardize on Bicep OR Terraform per environment |
+
+---
+
+## 📚 Additional Resources
+* Azure OpenAI: https://learn.microsoft.com/azure/ai-services/openai/
+* Bicep Docs: https://learn.microsoft.com/azure/azure-resource-manager/bicep/
+* Azure SDK for Python: https://learn.microsoft.com/azure/developer/python/
+* Responsible AI: https://learn.microsoft.com/azure/ai-services/openai/overview#responsible-use
+
+---
+
+### ✅ Summary
+You now have the scaffolding to ingest, generate, evaluate, and iterate on low‑resource language artefacts with reproducible infrastructure. Extend by adding domain models, refining evaluation metrics, or integrating retrieval augmentation.
+
+Feel free to open issues for missing docs or suggested improvements.
+
+---
+
+<sub>Maintained by the community with ❤️. Contributions welcome.</sub>
+

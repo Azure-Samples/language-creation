@@ -1,15 +1,27 @@
 from abc import ABC, abstractmethod
 from copy import deepcopy
-from typing import Optional, Tuple, Any
+from typing import Optional, Tuple, Any, BinaryIO
 import os
 import tempfile
 import shutil
 import pathlib
 
-from fastapi import UploadFile
+try:  # pragma: no cover - allow module import without FastAPI during tests
+	from fastapi import UploadFile
+except ImportError:  # pragma: no cover - minimal stub for type checking
+	from typing import Any
 
-from azure.identity import DefaultAzureCredential
-from azure.storage.blob import BlobServiceClient
+	class UploadFile:  # type: ignore[misc]
+		def __init__(self, filename: str = "", file: BinaryIO | None = None) -> None:
+			self.filename = filename
+			self.file = file
+
+try:  # pragma: no cover - optional for unit tests
+	from azure.identity import DefaultAzureCredential  # type: ignore[import-not-found]
+	from azure.storage.blob import BlobServiceClient  # type: ignore[import-not-found]
+except ImportError:  # pragma: no cover - provide sentinels when azure packages missing
+	DefaultAzureCredential = None  # type: ignore[assignment]
+	BlobServiceClient = None  # type: ignore[assignment]
 
 from config.settings import BlobConfig
 
@@ -58,6 +70,8 @@ class BlobStorageUploader(BlobUploaderPrototype):
 			self.container_client = container_client
 			self.client = None
 		else:
+			if BlobServiceClient is None or DefaultAzureCredential is None:
+				raise RuntimeError("Azure Blob dependencies are required when no container client is provided")
 			credential = DefaultAzureCredential()
 			self.client = BlobServiceClient(account_url=self.config.account_url, credential=credential)
 			self.container_client = self.client.get_container_client(self.config.container_name)
@@ -126,5 +140,7 @@ def save_upload_to_temp(upload: UploadFile) -> str:
     suffix = pathlib.Path(upload.filename).suffix or ""
     fd, tmp_path = tempfile.mkstemp(suffix=suffix)
     with os.fdopen(fd, "wb") as out_file:
+        if upload.file is None:
+            raise ValueError("UploadFile must provide a file handle")
         shutil.copyfileobj(upload.file, out_file)
     return tmp_path
