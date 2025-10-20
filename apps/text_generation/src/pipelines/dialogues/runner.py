@@ -13,11 +13,13 @@ from __future__ import annotations
 import os
 import re
 import json
-import time
+import uuid
 import asyncio
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Type
 
 import semantic_kernel as sk
 from dotenv import load_dotenv
@@ -32,32 +34,42 @@ from semantic_kernel.connectors.ai.open_ai.exceptions.content_filter_ai_exceptio
 
 from semantic_kernel.contents import ChatHistory, ChatMessageContent, AuthorRole
 from semantic_kernel.functions.kernel_arguments import KernelArguments
+from semantic_kernel.kernel_pydantic import KernelBaseModel
 
-from app.plugins import PDFLoader, search_plugin
-from app.cases.prompts import (
-    BASE_PROMPT_TEMPLATE, DIALOGUE_AGENT_PROMPT_TEMPLATE, TRANSLATOR_AGENT_PROMPT_TEMPLATE, REVIEWER_AGENT_PROMPT_TEMPLATE, render_prompt
+from functools import partial
+
+from pydantic import ConfigDict, Field
+
+from src.ingest_data.retrieve import PDFLoader, AzureAISearchTool
+from src.ingest_data.repositories import CosmosTranslationRepository
+from src.config.settings import load_settings
+from src.prompts import (
+    BASE_PROMPT_TEMPLATE,
+    DIALOGUE_AGENT_PROMPT_TEMPLATE,
+    TRANSLATOR_AGENT_PROMPT_TEMPLATE,
+    REVIEWER_AGENT_PROMPT_TEMPLATE,
+    render_prompt
 )
+
 
 load_dotenv()
 ROOT = Path(__file__).resolve().parents[4]
-SRC = ROOT / "src" / "backend"
+SRC = ROOT / "text_generation" / "src"
 
 LOG_LEVEL = getattr(logging, os.getenv("TRANSLIT_LOG_LEVEL", "INFO").upper(), logging.INFO)
 logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("transliteration")
 
-# Lazy asyncio lock to serialize writes to the progress file across concurrent coroutines
-_PROGRESS_FILE_LOCK = None
-
+APP_SETTINGS = load_settings()
 
 def build_kernel() -> sk.Kernel:
-    api_key = os.getenv("AZURE_FOUNDRY_KEY", "") or os.getenv("AZURE_OPENAI_API_KEY", "")
-    endpoint = os.getenv("AZURE_FOUNDRY_URL", "") or os.getenv("AZURE_OPENAI_ENDPOINT", "")
+    api_key = os.getenv("AZURE_TRANSLATION_KEY", "")
+    endpoint = os.getenv("AZURE_TRANSLATION_ENDPOINT", "")
     kernel = sk.Kernel()
     for sid, dep in (
-        ("default", os.getenv("AZURE_DIALOGUE_DEPLOYMENT", "contractor-4o")),
+        ("default", os.getenv("AZURE_DIALOGUE_DEPLOYMENT", "gpt-4.1")),
         ("gpt-5-mini", os.getenv("AZURE_TRANSLATOR_DEPLOYMENT", "gpt-5-mini")),
-        ("reasoning", os.getenv("AZURE_REVIEW_DEPLOYMENT", "o3-mini")),
+        ("reasoning", os.getenv("AZURE_REVIEW_DEPLOYMENT", "gpt-5")),
     ):
         kernel.add_service(
             AzureChatCompletion(
@@ -68,14 +80,31 @@ def build_kernel() -> sk.Kernel:
                 api_version=os.getenv("AZURE_OPENAI_API_VERSION", "2024-12-01-preview"),
             )
         )
-    for plugin in [PDFLoader(), *search_plugin]:
+    plugins: List[Any] = [PDFLoader()]
+    search_endpoint = os.getenv("AZURE_AI_SEARCH_ENDPOINT")
+    search_index = os.getenv("AZURE_SEARCH_INDEX")
+    search_key = os.getenv("AZURE_AI_SEARCH_KEY")
+    if search_endpoint and search_index and search_key:
+        plugins.append(AzureAISearchTool(search_endpoint, search_index, search_key))
+    else:
+        logger.warning("Azure AI Search environment variables missing; Search plugin not registered.")
+    for plugin in plugins:
         kernel.add_plugin(plugin, plugin.__class__.__name__)
     return kernel
 
 
-def create_agent(kernel: sk.Kernel, name: str, description: str, model_id: str, prompt: str) -> ChatCompletionAgent:
+def create_agent(
+    kernel: sk.Kernel,
+    name: str,
+    description: str,
+    model_id: str,
+    prompt: str,
+    response_format: Optional[Type[KernelBaseModel]] = None,
+) -> ChatCompletionAgent:
     settings = kernel.get_prompt_execution_settings_from_service_id(service_id=model_id)
     settings.function_choice_behavior = FunctionChoiceBehavior.Auto()
+    if response_format is not None:
+        settings.response_format = response_format  # type: ignore[attr-defined]
     return ChatCompletionAgent(
         kernel=kernel,
         name=name,
@@ -103,6 +132,25 @@ def extract_json(text: str) -> Any:
         except json.JSONDecodeError:
             continue
     raise ValueError("JSON não encontrado")
+
+
+def _safe_json_loads(text: str) -> Any:
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        logger.debug("Falha ao interpretar JSON; retornando texto bruto", exc_info=True)
+        return {"raw": text}
+
+
+def _extract_translator_items(payload: Any) -> List[Dict[str, Any]]:
+    if isinstance(payload, list):
+        return payload
+    if isinstance(payload, dict):
+        for key in ("itens", "items", "entries"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                return value
+    return []
 
 
 def extract_query_terms(portuguese_text: str, max_terms: int = 8) -> List[str]:
@@ -185,11 +233,10 @@ async def fetch_references(kernel: sk.Kernel, dialogue_entry: Dict[str, Any], id
 
 
 async def generate_dialogues(kernel: sk.Kernel, idioma: str) -> List[Dict[str, Any]]:
-    scenarios_dir = ROOT / "notebooks" / "data" / "translation"
     case_files = ["case_01.json", "case_02.json", "case_03.json"]
     cases_content: Dict[str, Any] = {}
     for fname in case_files:
-        fp = scenarios_dir / fname
+        fp = SRC / fname
         if fp.exists():
             try:
                 with open(fp, "r", encoding="utf-8") as f:
@@ -197,7 +244,7 @@ async def generate_dialogues(kernel: sk.Kernel, idioma: str) -> List[Dict[str, A
             except (OSError, json.JSONDecodeError) as e:
                 logger.warning("Falha lendo %s: %s", fname, e)
     jornada_content = None
-    jf = scenarios_dir / "jornada.json"
+    jf = SRC / "jornada.json"
     if jf.exists():
         try:
             with open(jf, "r", encoding="utf-8") as f:
@@ -206,7 +253,7 @@ async def generate_dialogues(kernel: sk.Kernel, idioma: str) -> List[Dict[str, A
             logger.warning("Falha lendo jornada.json: %s", e)
     prompt = render_prompt(
         DIALOGUE_AGENT_PROMPT_TEMPLATE,
-        base_prompt=render_prompt(BASE_PROMPT_TEMPLATE, base=str(scenarios_dir), idioma=idioma),
+        base_prompt=render_prompt(BASE_PROMPT_TEMPLATE, base=str(SRC), idioma=idioma),
         idioma=idioma,
     )
     agent = create_agent(kernel, "DialogueCreatorAgent", "Gera falas", "default", prompt)
@@ -235,6 +282,54 @@ async def generate_dialogues(kernel: sk.Kernel, idioma: str) -> List[Dict[str, A
     return dialogues
 
 
+def _sanitize_identifier(raw: str) -> str:
+    token = re.sub(r"[^0-9a-zA-Z_]+", "_", raw.strip())
+    return token or "idioma"
+
+
+def _make_translator_response_model(idioma: str) -> Type[KernelBaseModel]:
+    language_key_alias = idioma.strip()
+    fontes_alias = f"fontes_{language_key_alias}"
+    attr_prefix = _sanitize_identifier(language_key_alias.lower())
+
+    class TranslatorEntry(KernelBaseModel):
+        id: str
+        ator: str
+        portugues: str
+        idioma_texto: str = Field(alias=language_key_alias)
+        fontes: str = Field(alias=fontes_alias)
+        sem_fonte: bool
+        observacao: Optional[str] = None
+
+        model_config = ConfigDict(populate_by_name=True)
+
+    class TranslatorOutput(KernelBaseModel):
+        itens: List[TranslatorEntry] = Field(default_factory=list)
+
+        model_config = ConfigDict(populate_by_name=True)
+
+    TranslatorOutput.__name__ = f"TranslatorOutput_{attr_prefix.title()}"
+    return TranslatorOutput
+
+
+def _make_reviewer_response_model() -> Type[KernelBaseModel]:
+    class ReviewerEvaluation(KernelBaseModel):
+        id: str
+        status: str
+        comentario: str
+        ajustes_sugeridos: List[str] = Field(default_factory=list)
+        consistencia_fonte: int
+        confianca_fonetica: int
+
+    class ReviewerOutput(KernelBaseModel):
+        avaliacoes: List[ReviewerEvaluation] = Field(default_factory=list)
+        acao_recomendada: str
+        score_global: int
+        riscos: List[str] = Field(default_factory=list)
+
+    return ReviewerOutput
+
+
 def build_translator_and_reviewer(kernel: sk.Kernel, idioma: str) -> Tuple[ChatCompletionAgent, ChatCompletionAgent]:
     translator_prompt = render_prompt(
         TRANSLATOR_AGENT_PROMPT_TEMPLATE, idioma=idioma
@@ -242,11 +337,23 @@ def build_translator_and_reviewer(kernel: sk.Kernel, idioma: str) -> Tuple[ChatC
     reviewer_prompt = render_prompt(
         REVIEWER_AGENT_PROMPT_TEMPLATE, idioma=idioma
     )
+    translator_model = _make_translator_response_model(idioma)
+    reviewer_model = _make_reviewer_response_model()
     t = create_agent(
-        kernel, "TranslatorAgent", "Gera enunciado", "gpt-5-mini", translator_prompt
+        kernel,
+        "TranslatorAgent",
+        "Gera conteúdo traduzido para a língua indígena",
+        "gpt-5-mini",
+        translator_prompt,
+        response_format=translator_model,
     )
     r = create_agent(
-        kernel, "TranslationReviewerAgent", "Revisa enunciado", "reasoning", reviewer_prompt
+        kernel,
+        "TranslationReviewerAgent",
+        "Avalia o conteúdo traduzido, atribuindo uma nota a ele",
+        "reasoning",
+        reviewer_prompt,
+        response_format=reviewer_model,
     )
     return t, r
 
@@ -328,10 +435,18 @@ def _get_config() -> Dict[str, Any]:
         "retry_max_delay": _get_env_float("RETRY_MAX_DELAY", 12.0),
         "call_timeout": _get_env_float("CALL_TIMEOUT_SECONDS", 120.0),
         "circuit_breaker_threshold": _get_env_int("CIRCUIT_BREAKER_THRESHOLD", 8),
-        "max_concurrency": max(1, _get_env_int("TRANSLIT_MAX_CONCURRENCY", 5)),
-        "partial_flush_interval": _get_env_int("PARTIAL_FLUSH_INTERVAL", 3),
-        "progress_file": os.getenv("TRANSLIT_PROGRESS_FILE")
+        "threadpool_workers": max(1, _get_env_int("TRANSLIT_THREADPOOL_WORKERS", 4)),
     }
+
+
+def _process_language_blocking(dialogues: List[Dict[str, Any]], idioma: str) -> Tuple[str, List[Dict[str, Any]]]:
+    async def _runner() -> Tuple[str, List[Dict[str, Any]]]:
+        kernel = build_kernel()
+        cloned_dialogues = [deepcopy(d) for d in dialogues]
+        results = await process_language(kernel, cloned_dialogues, idioma)
+        return idioma, results
+
+    return asyncio.run(_runner())
 
 
 async def _process_single_dialog_groupchat(
@@ -340,7 +455,8 @@ async def _process_single_dialog_groupchat(
     dialogue: Dict[str, Any],
     idioma: str,
     max_rounds: int,
-) -> dict[str, Any] | list[dict[str, Any]]:
+    repo: Optional[CosmosTranslationRepository] = None,
+) -> Dict[str, Any]:
     """
     Processa um único diálogo com isolamento, retry e timeout.
 
@@ -349,6 +465,7 @@ async def _process_single_dialog_groupchat(
     dialogo = dict(dialogue)
     if "fala" in dialogo and "portugues" not in dialogo:
         dialogo["portugues"] = dialogo["fala"]
+    dialogue_id = str(dialogo.get("id") or dialogo.get("dialogue_id") or uuid.uuid4().hex)
     seed = {
         "json_object": True,
         "dialogo": dialogo,
@@ -356,7 +473,11 @@ async def _process_single_dialog_groupchat(
     }
     manager = TranslatorReviewerManager(max_rounds=max_rounds)
 
+    translator_payload: Any = None
+    reviewer_payload: Any = None
+
     async def _agent_cb(message):  # type: ignore
+        nonlocal translator_payload, reviewer_payload
         json_message = message.model_dump() or {}
         try:
             name = json_message.get("name") or getattr(message, "name", None) or "?"
@@ -384,31 +505,19 @@ async def _process_single_dialog_groupchat(
 
             is_assistant = is_assistant_role and content_text.strip() != ""
             if is_assistant:
-                cfg = _get_config()
-                progress_file = cfg.get("progress_file")
-                if not progress_file:
-                    out_dir = Path(__file__).parent / "transliteracoes"
-                    try:
-                        out_dir.mkdir(parents=True, exist_ok=True)
-                    except OSError:
-                        pass
-                    progress_file = str(out_dir / "conversation_progress.jsonl")
-                entry = {
-                    "ts": int(time.time()),
-                    "name": name,
-                    "role": str(role),
-                    "content": json.loads(content_text)
-                }
-                # ensure a single writer at a time
-                global _PROGRESS_FILE_LOCK
-                if _PROGRESS_FILE_LOCK is None:
-                    _PROGRESS_FILE_LOCK = asyncio.Lock()
-                async with _PROGRESS_FILE_LOCK:
-                    try:
-                        with open(progress_file, "a", encoding="utf-8") as f:
-                            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-                    except OSError as e:
-                        logger.warning("falha_gravar_agent_response err=%s", e)
+                payload = _safe_json_loads(content_text)
+                lowered = (name or "").lower()
+                if lowered.startswith("translator"):
+                    translator_payload = payload
+                elif lowered.startswith("translationreviewer"):
+                    reviewer_payload = payload
+                if repo:
+                    await repo.append_agent_message(
+                        dialogue_id=dialogue_id,
+                        agent_name=name or "unknown",
+                        role=str(role),
+                        payload=payload,
+                    )
         except RuntimeError as e:  # pragma: no cover
             logger.warning("[gc-cb] logging error: %s", e)
 
@@ -421,10 +530,15 @@ async def _process_single_dialog_groupchat(
     runtime.start()
     try:
         response = await orch.invoke(str(seed), runtime)
-        result = await response.get()
-        if isinstance(result, list):
-            return [item.model_dump() for item in result]
-        return result.model_dump()
+        await response.get()
+        final_payload = {
+            "dialogo": dialogo,
+            "transliteracao": _extract_translator_items(translator_payload),
+            "review": reviewer_payload or {},
+        }
+        if repo:
+            await repo.upsert_dialogue_result(dialogue_id, final_payload)
+        return final_payload
     finally:
         await runtime.stop_when_idle()
 
@@ -435,71 +549,33 @@ async def run_translation_cycle_groupchat(
     dialogues: List[Dict[str, Any]],
     idioma: str,
     max_rounds: int = 8,
+    repo: Optional[CosmosTranslationRepository] = None,
 ) -> List[Dict[str, Any]]:
-    """Executa ciclos de tradução em groupchat com concorrência opcional e resiliência.
+    """Executa ciclos de tradução em groupchat processamento sequencial."""
 
-    - Isola exceções por diálogo.
-    - Aplica retry / timeout via helpers.
-    - Opcionalmente grava progresso parcial.
-    """
     cfg = _get_config()
-    sem = asyncio.Semaphore(cfg["max_concurrency"])  # controle de explosões de chamadas
-    partial_file = cfg.get("progress_file")
-    flush_interval = cfg["partial_flush_interval"]
-    results_map: Dict[str, Dict[str, Any]] = {}
-    fail_streak = 0
     circuit_limit = cfg["circuit_breaker_threshold"]
-
-    async def _wrapped(dialogue):
-        nonlocal fail_streak
-        async with sem:
-            try:
-                res = await _process_single_dialog_groupchat(translator, reviewer, dialogue, idioma, max_rounds)
-                fail_streak = 0
-                return res
-            except (OSError, RuntimeError, ValueError, asyncio.TimeoutError) as e:
-                fail_streak += 1
-                logger.error("dialog_global_fail id=%s streak=%d err=%r", dialogue.get("id"), fail_streak, e)
-                return {"dialogo": dialogue, "transliteracao": None, "review": {"erro": str(e)}}
-
-    tasks = [asyncio.create_task(_wrapped(d)) for d in dialogues]
-    completed = 0
-    for coro in asyncio.as_completed(tasks):
-        res = await coro
-        if isinstance(res, list):
-            for item in res:
-                dialogue_id = item.get("dialogo", {}).get("id") or f"idx_{completed}"
-                results_map[dialogue_id] = item
-        else:
-            dialogue_id = res.get("dialogo", {}).get("id") or f"idx_{completed}"
-            results_map[dialogue_id] = res
-        completed += 1
-        # Persistência incremental
-        if partial_file and completed % flush_interval == 0:
-            try:
-                with open(partial_file, "w", encoding="utf-8") as f:
-                    json.dump(list(results_map.values()), f, ensure_ascii=False, indent=2)
-            except OSError as e:  # noqa: BLE001
-                logger.warning("falha_salvar_progresso err=%r", e)
-        if fail_streak >= circuit_limit:
-            logger.error(
-                "circuit_breaker acionado streak=%d limit=%d restante=%d", fail_streak, circuit_limit, len(tasks) - completed
-            )
-            break
-
-    # Ordena de volta conforme entrada
+    fail_streak = 0
     ordered: List[Dict[str, Any]] = []
-    for idx, dialogue in enumerate(dialogues):
-        id_val = dialogue.get("id")
-        if isinstance(id_val, str) and id_val:
-            key = id_val
-        else:
-            key = f"idx_{idx}"
-        if key in results_map:
-            entry = results_map[key]
-        else:
-            entry = {"dialogo": dialogue, "transliteracao": None, "review": {"erro": "missing"}}
-        ordered.append(entry)
+    for dialogue in dialogues:
+        try:
+            result = await _process_single_dialog_groupchat(
+                translator,
+                reviewer,
+                dialogue,
+                idioma,
+                max_rounds,
+                repo=repo,
+            )
+            fail_streak = 0
+        except (OSError, RuntimeError, ValueError, asyncio.TimeoutError) as exc:
+            fail_streak += 1
+            logger.error("dialog_global_fail id=%s streak=%d err=%r", dialogue.get("id"), fail_streak, exc)
+            result = {"dialogo": dialogue, "transliteracao": [], "review": {"erro": str(exc)}}
+        ordered.append(result)
+        if fail_streak >= circuit_limit:
+            logger.error("circuit_breaker acionado streak=%d limit=%d", fail_streak, circuit_limit)
+            break
     return ordered
 
 
@@ -513,8 +589,9 @@ async def process_language(
     propagação de exceções não tratadas.
     """
     translator, reviewer = build_translator_and_reviewer(kernel, idioma)
+    repository = CosmosTranslationRepository(APP_SETTINGS, idioma)
     try:
-        return await run_translation_cycle_groupchat(translator, reviewer, dialogues, idioma)
+        return await run_translation_cycle_groupchat(translator, reviewer, dialogues, idioma, repo=repository)
     except (OSError, RuntimeError, ValueError, asyncio.TimeoutError, ContentFilterAIException) as e:
         logger.error("process_language erro idioma=%s err=%r", idioma, e)
         # Retorna estrutura fallback para cada diálogo para não quebrar fluxo multi-idioma
@@ -522,40 +599,57 @@ async def process_language(
         for d in dialogues:
             out.append({
                 "dialogo": d,
-                "transliteracao": None,
+                "transliteracao": [],
                 "review": {"erro": str(e)},
                 "status": "falha_global",
             })
         return out
+    finally:
+        await repository.close()
 
 
 async def main(idiomas: list[str]):  # pragma: no cover
     kernel = build_kernel()
     dialogues = await generate_dialogues(kernel, idioma=idiomas[0])
+    cfg = _get_config()
+    max_workers = min(cfg["threadpool_workers"], max(1, len(idiomas)))
+    loop = asyncio.get_running_loop()
+
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = [
+            loop.run_in_executor(executor, partial(_process_language_blocking, dialogues, idioma))
+            for idioma in idiomas
+        ]
+        language_results = await asyncio.gather(*futures)
+
     out_dir = Path(__file__).parent / "transliteracoes"
     out_dir.mkdir(exist_ok=True)
     aggregate: Dict[str, Dict[str, Any]] = {
-        data.get("id", f"dlg_{id}"): {"dialogo": data, "tentativas": []}
-        for id, data in enumerate(dialogues)
+        data.get("id", f"dlg_{idx}"): {"dialogo": data, "tentativas": []}
+        for idx, data in enumerate(dialogues)
     }
-    for idioma in idiomas:
-        results = await process_language(kernel, dialogues, idioma)
-        for r in results:
-            dlg_id = r.get("dialogo", {}).get("id")
+
+    for idioma, results in language_results:
+        for result in results:
+            dlg_id = result.get("dialogo", {}).get("id")
             if not dlg_id:
                 continue
+            aggregate.setdefault(dlg_id, {"dialogo": result.get("dialogo"), "tentativas": []})
             aggregate[dlg_id]["tentativas"].append(
                 {
                     "idioma": idioma,
-                    "transliteracao": r.get("transliteracao"),
-                    "review": r.get("review"),
+                    "transliteracao": result.get("transliteracao"),
+                    "review": result.get("review"),
                 }
             )
+
     for dlg_id, obj in aggregate.items():
-        with open(out_dir / f"transliteration_{dlg_id}.json", "w", encoding="utf-8") as f:
-            json.dump(obj, f, ensure_ascii=False, indent=2)
-    with open(out_dir / "transliterations_all.json", "w", encoding="utf-8") as f:
-        json.dump(list(aggregate.values()), f, ensure_ascii=False, indent=2)
+        with open(out_dir / f"transliteration_{dlg_id}.json", "w", encoding="utf-8") as handle:
+            json.dump(obj, handle, ensure_ascii=False, indent=2)
+
+    with open(out_dir / "transliterations_all.json", "w", encoding="utf-8") as handle:
+        json.dump(list(aggregate.values()), handle, ensure_ascii=False, indent=2)
+
     logger.info("Concluído multi-línguas=%s", idiomas)
 
 

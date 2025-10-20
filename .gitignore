@@ -105,6 +105,7 @@ StyleCopReport.xml
 *.tmp_proj
 *_wpftmp.csproj
 *.log
+*.log*
 *.tlog
 *.vspscc
 *.vssscc
@@ -112,6 +113,7 @@ StyleCopReport.xml
 *.pidb
 *.svclog
 *.scc
+.next/
 
 # Chutzpah Test files
 _Chutzpah*
@@ -424,3 +426,4 @@ transliteration*
 .venv*
 infra/target*
 .vscode*
+junk/

@@ -92,9 +92,6 @@ class AppConfigAdapter:
     @property
     def embedding_vectorizer_model(self) -> str: return self._b.embedding_vectorizer.model
 
-    @property
-    def embedding_vectorizer_deployment(self) -> str: return self._b.embedding_vectorizer.deployment
-
 
 def load_app_config(compat: bool = True):
     bundle = AppConfigBundle.load()

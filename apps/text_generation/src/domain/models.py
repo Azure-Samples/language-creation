@@ -7,6 +7,7 @@ __all__ = [
     "Document",
     "Chunk",
     "IndexRecord",
+    "AggregatedChunk",
     "DialogueLine",
     "EvaluationNote",
     "EvaluationReport",
@@ -54,6 +55,55 @@ class Chunk(BaseModel):
     def page_span(self) -> tuple[int, int]:  # convenience helper
         """Return the (start, end) page span for quick access."""
         return self.page_start, self.page_end
+
+
+class AggregatedChunk(BaseModel):
+    """Instructive aggregation produced in stage one of the index pipeline."""
+
+    chunk_id: str = Field(..., description="Stable identifier (uuid4 hex string)")
+    chunk_topic: list[str] = Field(..., description="Instructional taxonomy labels")
+    chunk_files: list[str] = Field(..., description="Source files kept in the aggregation")
+    chunk_summary: str = Field(..., description="Declarative summary of the instruction")
+    chunk_content: str = Field(..., description="Instructional narrative for the language")
+    language: str = Field(..., description="Language identifier to keep rules separated")
+
+    def ensure_topic_invariants(self) -> None:
+        """Normalize topic labels to uppercase tokens from the allowed taxonomy."""
+        allowed = {"SINTAXE", "SEMANTICA", "ORTOGRAFIA", "MORFOLOGIA", "MORFOSINTAXE", "LEXICO", "LEXICOGRAFICA"}
+        normalized: list[str] = []
+        for label in self.chunk_topic:
+            token = label.strip().upper()
+            if token not in allowed:
+                token = "SEMANTICA"
+            normalized.append(token)
+        self.chunk_topic = normalized
+
+    def to_cosmos_document(self) -> dict[str, Any]:
+        """Serialize to a Cosmos DB friendly payload."""
+        self.ensure_topic_invariants()
+        return {
+            "id": self.chunk_id,
+            "type": "aggregated_chunk",
+            "chunkId": self.chunk_id,
+            "chunkTopic": list(self.chunk_topic),
+            "chunkFiles": list(self.chunk_files),
+            "chunkSummary": self.chunk_summary,
+            "chunkContent": self.chunk_content,
+            "language": self.language,
+        }
+
+    def to_search_document(self, embedding: list[float], index_name: str) -> dict[str, Any]:
+        """Serialize to Azure AI Search document format."""
+        self.ensure_topic_invariants()
+        return {
+            "chunk_id": self.chunk_id,
+            "chunk_topic": list(self.chunk_topic),
+            "chunk_files": list(self.chunk_files),
+            "chunk_summary": self.chunk_summary,
+            "chunk_content": self.chunk_content,
+            "vector": embedding,
+            "language": self.language,
+        }
 
 
 class IndexRecord(BaseModel):

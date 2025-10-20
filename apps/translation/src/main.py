@@ -1,0 +1,217 @@
+"""FastAPI application exposing translation, transcription and synthetisation APIs."""
+
+from __future__ import annotations
+
+import os
+import time
+from functools import lru_cache
+
+import psutil
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from starlette.middleware.cors import CORSMiddleware
+
+from src import __app__, __version__, logger
+from .synthetization import (
+    AzureSpeechSynthesizer,
+    SynthesisConfig,
+    SynthesisParameters,
+)
+from .transcription import AMLModelLocator, MLFlowTranscriptionService
+from .translation import (
+    FoundryTranslationAgent,
+    FoundryTranslationConfig,
+    TranslationInput,
+)
+
+
+class TranslationPayload(BaseModel):
+    text: str = Field(..., min_length=1)
+    source_language: str = Field(..., min_length=2)
+    target_language: str = Field(..., min_length=2)
+
+
+class TranslationResponse(BaseModel):
+    translation: str
+    model: str
+    latency_ms: float
+
+
+class TranscriptionResponse(BaseModel):
+    text: str
+
+
+class SynthetizePayload(BaseModel):
+    text: str = Field(..., min_length=1)
+    voice: str | None = None
+    style: str | None = None
+    role: str | None = None
+
+
+class SynthetizeResponse(BaseModel):
+    audio_base64: str
+    voice: str
+    audio_format: str
+    ssml: str
+
+
+tags_metadata: list[dict] = [
+    {
+        "name": "Translation",
+        "description": "Endpoints that leverage Azure AI Foundry to translate text between languages.",
+    },
+    {
+        "name": "Transcription",
+        "description": "Endpoints for speech-to-text transcription using MLflow models hosted in Azure ML.",
+    },
+    {
+        "name": "Synthetization",
+        "description": "Endpoints that call Azure AI Speech to generate SSML-based audio output.",
+    },
+    {
+        "name": "Health",
+        "description": "Health check and monitoring endpoints for the translation backend.",
+    },
+]
+
+
+description: str = """
+Language creation backend exposing three capabilities:
+
+* Translation powered by an Azure AI Foundry (Azure OpenAI) deployment.
+* Transcription powered by an MLflow model hosted in Azure Machine Learning.
+* Text-to-speech synthetisation powered by Azure AI Speech with SSML.
+"""
+
+app = FastAPI(
+    title=__app__,
+    version=__version__,
+    description=description,
+    openapi_tags=tags_metadata,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@lru_cache
+def get_translation_agent() -> FoundryTranslationAgent:
+    config = FoundryTranslationConfig.from_env()
+    return FoundryTranslationAgent(config=config)
+
+
+@lru_cache
+def get_transcription_service() -> MLFlowTranscriptionService:
+    locator = AMLModelLocator.from_env()
+    service = MLFlowTranscriptionService(locator=locator)
+    service.ensure_ready()
+    return service
+
+
+@lru_cache
+def get_speech_synthesizer() -> AzureSpeechSynthesizer:
+    config = SynthesisConfig.from_env()
+    return AzureSpeechSynthesizer(config=config)
+
+
+def _handle_dependency_error(exc: Exception) -> None:
+    logger.exception("Dependency initialisation failed: %s", exc)
+    raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.get("/", tags=["Health"])
+async def health_check(request: Request) -> JSONResponse:
+    client_host = request.client.host if request.client else "unknown"
+    logger.info("Health check endpoint called from %s", client_host)
+    memory_usage = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+
+    return JSONResponse(
+        content={
+            "title": "App Running",
+            "message": "App up and running. Check content for details",
+            "metadata": {
+                "timestamp": time.time(),
+                "memory_mb": round(memory_usage, 2),
+                "version": __version__,
+            },
+        },
+        status_code=200,
+    )
+
+
+@app.post("/translate", response_model=TranslationResponse, tags=["Translation"])
+async def translate_text(payload: TranslationPayload) -> TranslationResponse:
+    try:
+        agent = get_translation_agent()
+    except Exception as exc:  # pragma: no cover - defensive path
+        _handle_dependency_error(exc)
+    result = agent.translate(
+        TranslationInput(
+            text=payload.text,
+            source_language=payload.source_language,
+            target_language=payload.target_language,
+        )
+    )
+    return TranslationResponse(
+        translation=result.translated_text,
+        model=result.model,
+        latency_ms=result.latency_ms,
+    )
+
+
+@app.post("/transcribe", response_model=TranscriptionResponse, tags=["Transcription"])
+async def transcribe_audio(
+    audio_file: UploadFile = File(...),
+) -> TranscriptionResponse:
+    try:
+        service = get_transcription_service()
+    except Exception as exc:  # pragma: no cover - defensive path
+        _handle_dependency_error(exc)
+
+    audio_bytes = await audio_file.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded audio stream is empty.")
+
+    result = service.transcribe(audio_bytes, content_type=audio_file.content_type)
+    return TranscriptionResponse(text=result.text)
+
+
+@app.post("/synthetize", response_model=SynthetizeResponse, tags=["Synthetization"])
+async def synthetize_text(payload: SynthetizePayload) -> SynthetizeResponse:
+    try:
+        synthesizer = get_speech_synthesizer()
+    except Exception as exc:  # pragma: no cover - defensive path
+        _handle_dependency_error(exc)
+
+    parameters = SynthesisParameters(
+        text=payload.text,
+        voice=payload.voice,
+        style=payload.style,
+        role=payload.role,
+    )
+    result = synthesizer.synthesize(parameters)
+    return SynthetizeResponse(
+        audio_base64=result.audio_base64,
+        voice=result.voice,
+        audio_format=result.audio_format,
+        ssml=result.ssml,
+    )
+
+
+@app.on_event("startup")
+async def warmup_dependencies() -> None:
+    # Warm up heavy dependencies ahead of the first request so cold starts are predictable.
+    for supplier in (get_translation_agent, get_transcription_service, get_speech_synthesizer):
+        try:
+            supplier()
+        except Exception as exc:  # pragma: no cover - defensive path
+            wrapped = getattr(supplier, "__wrapped__", supplier)
+            supplier_name = getattr(wrapped, "__name__", repr(supplier))
+            logger.warning("Warm-up for %s failed: %s", supplier_name, exc)
+

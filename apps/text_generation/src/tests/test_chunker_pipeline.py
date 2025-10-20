@@ -1,70 +1,129 @@
-import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Iterable, List
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 import pytest
 
-pytest.importorskip("numpy")
-pytest.importorskip("scipy")
-pytest.importorskip("sklearn")
+try:  # pragma: no cover - optional dependency gate
+    from src.domain.models import AggregatedChunk
+except ModuleNotFoundError:  # pragma: no cover
+    pytest.skip("pydantic not available", allow_module_level=True)
 
-from src.ingest_data.chunker import DocumentChunkingPlugin, SemanticChunker
+from src.ingest_data.chunking import InstructionalChunkSynthesizer
+from src.ingest_data.document_reader import PageSlice
+from src.ingest_data.indexer import TwoStageIndexer
 
 
-class StubCosmosStore:
+class StubModelClient:
+    def __init__(self, responses: List[List[AggregatedChunk]]) -> None:
+        self._responses = responses
+
+    async def propose_chunks(self, request):  # type: ignore[override]
+        return self._responses.pop(0)
+
+
+class StubRepository:
     def __init__(self) -> None:
-        self.saved_snapshot: dict[str, Any] | None = None
-        self.saved_chunk_batch: dict[str, Any] | None = None
-        self._storage: dict[str, dict[str, Any]] = {}
+        self.saved: list[AggregatedChunk] = []
 
-    async def save_document(self, snapshot: dict[str, Any]) -> str:  # pragma: no cover - simple stub
-        doc_id = snapshot.get("id") or snapshot.get("document_id") or "stub-id"
-        self._storage[doc_id] = snapshot
-        if snapshot.get("type") == "chunk_batch":
-            self.saved_chunk_batch = snapshot
-        else:
-            self.saved_snapshot = snapshot
-        return doc_id
+    async def list_chunks(self) -> List[AggregatedChunk]:
+        return list(self.saved)
 
-    async def load_document(self, document_id: str) -> dict[str, Any] | None:  # pragma: no cover - simple stub
-        return self._storage.get(document_id)
+    async def save_chunk(self, chunk: AggregatedChunk) -> None:
+        self.saved.append(chunk)
+
+    async def close(self) -> None:  # pragma: no cover - nothing to cleanup
+        return None
+
+
+class StubReader:
+    def __init__(self, pages: List[PageSlice]) -> None:
+        self._pages = pages
+
+    def read(self, path):  # type: ignore[override]
+        return list(self._pages)
+
+
+class StubVectorIndexer:
+    def __init__(self) -> None:
+        self.indexed: list[AggregatedChunk] = []
+
+    async def index_chunks(self, chunks: Iterable[AggregatedChunk]):
+        collected = list(chunks)
+        self.indexed.extend(collected)
+        return [True for _ in collected]
+
+
+class DummySettings:
+    pass
 
 
 @pytest.mark.asyncio
-async def test_pipeline_ingest_document_persists_snapshot_and_returns_minimal(tmp_path: Path) -> None:
-    sample_text = "This is the first sentence. This is the second sentence with more words."
-    document_path = tmp_path / "sample.txt"
-    document_path.write_text(sample_text, encoding="utf-8")
-    stub_store = StubCosmosStore()
-    plugin = DocumentChunkingPlugin(
-        chunker=SemanticChunker(window_size=1, overlapping=False),
-        words_per_page=50,
-        cosmos_store=None,
+async def test_synthesizer_merges_continuation() -> None:
+    extension = AggregatedChunk(
+        chunk_id="b",
+        chunk_topic=["sintaxe"],
+        chunk_files=["doc.pdf"],
+        chunk_summary="Explicar passo 2",
+        chunk_content="Continuação: aplicar o sufixo em contexto verbal.",
+        language="matis",
     )
-    plugin._cosmos_store = stub_store  # type: ignore[assignment]
+    model_client = StubModelClient([[extension]])
+    synthesizer = InstructionalChunkSynthesizer(model_client)  # type: ignore[arg-type]
+    existing = [
+        AggregatedChunk(
+            chunk_id="a",
+            chunk_topic=["SINTAXE"],
+            chunk_files=["doc.pdf"],
+            chunk_summary="Passo 1",
+            chunk_content="Passo 1: apresentar a raiz verbal.",
+            language="matis",
+        )
+    ]
+    result = await synthesizer.synthesize(
+        "doc.pdf",
+        [PageSlice(number=1, text="...")],
+        existing,
+        language="matis",
+    )
+    assert len(result) == 1
+    assert "Continu" in result[0].chunk_content
+    assert len(result[0].chunk_topic) == 1
+    assert result[0].chunk_id == "a"
 
-    result = await plugin.pipeline_ingest_document(
-        document_path=str(document_path),
-        file_type="text",
-        max_summary_ratio=0.4,
+
+@pytest.mark.asyncio
+async def test_two_stage_indexer_orchestrates(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    chunk = AggregatedChunk(
+        chunk_id="x",
+        chunk_topic=["MORFOLOGIA"],
+        chunk_files=["sample.pdf"],
+        chunk_summary="Como anexar sufixos",
+        chunk_content="Descrever como anexar sufixos ao radical.",
+        language="matis",
+    )
+    model_client = StubModelClient([[chunk]])
+    synthesizer = InstructionalChunkSynthesizer(model_client)  # type: ignore[arg-type]
+    repository = StubRepository()
+    vector_indexer = StubVectorIndexer()
+    reader = StubReader([PageSlice(number=1, text="Texto instrutivo")])
+
+    settings = DummySettings()
+    pdf_path = tmp_path / "sample.pdf"
+    pdf_path.write_bytes(b"%PDF-1.4")
+
+    indexer = TwoStageIndexer(
+        settings=settings,  # type: ignore[arg-type]
+        reader=reader,  # type: ignore[arg-type]
+        synthesizer=synthesizer,
+        repository=repository,  # type: ignore[arg-type]
+        vector_indexer=vector_indexer,  # type: ignore[arg-type]
+        language="matis",
     )
 
-    assert "document_id" in result
-    assert result["pages"] == 1
-    assert result["max_summary_ratio"] == 0.4
-    assert stub_store.saved_snapshot is not None
-    assert result["page_summaries"] == stub_store.saved_snapshot["page_summaries"]
-    assert stub_store.saved_snapshot["document_path"] == str(document_path)
-    assert stub_store.saved_snapshot["retained_pages_count"] == 1
-    assert stub_store.saved_snapshot["page_summaries"]
-
-    payload = dict(result)
-    stage2 = await plugin.pipeline_build_chunks(json.dumps(payload))
-    assert stage2["chunks_count"] == 1
-    assert stage2["chunk_batch_id"] is not None
-    assert stage2["source_name"] == stub_store.saved_snapshot["source_name"]
-    assert stub_store.saved_chunk_batch is not None
-    assert stub_store.saved_chunk_batch["chunks_count"] == 1
+    result = await indexer.index([str(pdf_path)])
+    assert result[0].chunk_id == "x"
+    assert repository.saved
+    assert vector_indexer.indexed

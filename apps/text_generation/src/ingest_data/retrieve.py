@@ -102,16 +102,15 @@ class AzureAISearchTool:
             List[Dict[str, Any]]: A list of search result documents.
         """
         try:
-            results = self.search_client.search(search_text=query, top=8)
+            results = self.search_client.search(search_text=query, top=10)
             output = []
             for result in results:
                 try:
                     output.append({
-                        "file_name": result.get("file_name", None),
-                        "page_number": result.get("page_number", None),
-                        "topic": result.get("topic", None),
-                        "language_concept": result.get("language_concept", None),
-                        "snippet": (result.get("chunk", "") or "")[:400]
+                        "chunk_id": result.get("chunk_id", None),
+                        "chunk_topic": result.get("chunk_topic", None),
+                        "chunk_summary": result.get("chunk_summary", None),
+                        "chunk_content": result.get("chunk_content", None)
                     })
                 except Exception:  # pragma: no cover
                     continue

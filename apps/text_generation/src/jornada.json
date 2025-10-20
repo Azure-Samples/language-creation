@@ -1,0 +1,89 @@
+{
+  "slide": {
+    "id": "jornada-proposta",
+    "titulo": "jornada proposta",
+    "objetivo": "Descrever, passo a passo, a experiência de Anjalina Matis ao interagir com a plataforma — desde a chegada ao Brasil até a resolução (automática ou assistida) de suas demandas.",
+    "persona": "Anjalina Matis",
+    "etapas": [
+      {
+        "id": 1,
+        "nome": "Navega 3 dias",
+        "tipo": "deslocamento",
+        "descricao": "Viagem marítima de três dias até o ponto de desembarque no Brasil."
+      },
+      {
+        "id": 2,
+        "nome": "Alcança Brasil (Atalaia)",
+        "tipo": "marco",
+        "descricao": "Chegada ao centro de acolhida em Atalaia, Alagoas."
+      },
+      {
+        "id": 3,
+        "nome": "Atendente local, falante do idioma",
+        "tipo": "interação humana",
+        "descricao": "Recepção por um atendente local que fala o idioma da usuária."
+      },
+      {
+        "id": 4,
+        "nome": "Dispositivo de Atendimento",
+        "tipo": "interação com dispositivo",
+        "descricao": "Encaminhamento para um terminal de autoatendimento."
+      },
+      {
+        "id": 5,
+        "nome": "Identificação biométrica",
+        "tipo": "autenticação",
+        "descricao": "Coleta de biometria para comprovar identidade."
+      },
+      {
+        "id": 6,
+        "nome": "Identificação automática de demandas",
+        "tipo": "IA",
+        "descricao": "Motor de IA classifica e prioriza as necessidades da usuária."
+      },
+      {
+        "id": 7,
+        "nome": "Perdeu o cartão? → Sim → Entrega do cartão",
+        "tipo": "decisão + serviço",
+        "descricao": "Fluxo condicional que gera e entrega um novo cartão físico à usuária."
+      },
+      {
+        "id": 8,
+        "nome": "Tradução",
+        "tipo": "serviço de idiomas",
+        "descricao": "Tradução simultânea para garantir comunicação clara."
+      },
+      {
+        "id": 9,
+        "nome": "Verificação de Serviços Automatizados",
+        "tipo": "serviço automatizado",
+        "descricao": "Checagem automática de serviços disponíveis.",
+        "servicos": [
+          "Atualização Cadastral",
+          "Disponibilidade dos Benefícios",
+          "Saldo",
+          "Bloqueio de Conta",
+          "Bloqueio do Cartão"
+        ]
+      },
+      {
+        "id": 10,
+        "nome": "A interface oferece resolver automaticamente ou falar com o Gerente",
+        "tipo": "decisão",
+        "descricao": "Usuária escolhe entre continuar no autoatendimento ou escalar para o gerente."
+      },
+      {
+        "id": 11,
+        "nome": "Atualização Cadastral ou Troca de Senha",
+        "tipo": "serviço",
+        "descricao": "Processo de atualização de dados ou alteração de senha."
+      },
+      {
+        "id": 12,
+        "nome": "Gerente (assistido por IA na tradução)",
+        "tipo": "interação humana assistida",
+        "descricao": "Quando escalado, o gerente conduz o atendimento com suporte de IA para tradução em tempo real."
+      }
+    ]
+  }
+}

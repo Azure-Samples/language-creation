@@ -93,6 +93,7 @@ class EmbeddingService:
             if self._config.foundry.embedding_model and self._config.azure_foundry_key:
                 self._client = EmbeddingsClient(
                     endpoint=self._config.foundry.openai_endpoint,
+                    model=self._config.foundry.embedding_model,
                     credential=AzureKeyCredential(config.azure_foundry_key),
                 )
         except (HttpResponseError, ValueError, OSError) as exc:  # pragma: no cover
@@ -134,7 +135,10 @@ class EmbeddingService:
 
         try:
             async with self._client as client:
-                resp: EmbeddingsResult = await client.embed(model=self._config.embedding_model, input=[text])  # type: ignore[attr-defined]
+                resp: EmbeddingsResult = await client.embed(
+                    model=self._config.foundry.embedding_model,
+                    input=[text],
+                )  # type: ignore[attr-defined]
             embeddings_vector: list[float] = [float(v) for v in  resp.data[0].embedding]  # type: ignore[index]
             dims: int = dimensions or self._config.embedding_dimensions
             if len(embeddings_vector) < dims:

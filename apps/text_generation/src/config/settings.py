@@ -58,23 +58,16 @@ class AzureSearchSettings(BaseSettings):
     >>> os.environ.pop('AZURE_SEARCH_INDEX', None)
     """
 
-    endpoint: str = Field(
-        default_factory=lambda: os.getenv("AZURE_SEARCH_ENDPOINT", "")
-    )
+    endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_AI_SEARCH_ENDPOINT", ""))
     index_name: str = Field(
         default_factory=lambda: os.getenv("AZURE_SEARCH_INDEX", os.getenv("PDF_INDEX_NAME", "pdf-index-v2"))
     )
-    azure_foundry_key: str = Field(
-        default_factory=lambda: os.getenv("AZURE_FOUNDRY_KEY", "")
-    )
+    azure_search_key: str = Field(default_factory=lambda: os.getenv("AZURE_AI_SEARCH_KEY", ""))
     embedding_vectorizer_endpoint: str = Field(
-        default_factory=lambda: os.getenv("AZURE_EMBEDDING_VECTORIZER_ENDPOINT", "")
+        default_factory=lambda: os.getenv("AZURE_OPENAI_ENDPOINT", "")
     )
     embedding_vectorizer_model: str = Field(
-        default_factory=lambda: os.getenv("AZURE_EMBEDDING_VECTORIZER_MODEL", "")
-    )
-    embedding_vectorizer_deployment: str = Field(
-        default_factory=lambda: os.getenv("AZURE_EMBEDDING_VECTORIZER_DEPLOYMENT", "")
+        default_factory=lambda: os.getenv("AZURE_OPENAI_EMBEDDING_MODEL", "")
     )
 
 

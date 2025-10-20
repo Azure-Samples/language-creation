@@ -1,15 +1,12 @@
-"""Indexer runner placeholder.
-
-Future implementation steps:
-1. Load PDFs -> text (PyPDF / Document Intelligence adapter).
-2. Window into N-page chunks (default 3) -> `Chunk` dataclasses.
-3. Optional explanation via Azure OpenAI.
-4. Upsert into Azure AI Search index (create if missing).
-"""
+"""Entry point to run the two-stage indexing pipeline from scripts or CLIs."""
 
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Iterable
+
+from src.config.settings import load_settings
+from src.ingest_data.indexer import run_two_stage_indexer
 
 
 @dataclass
@@ -18,7 +15,8 @@ class IndexerResult:
     chunks_indexed: int
 
 
-def run_indexer(*, pdf_paths: Iterable[str]) -> IndexerResult:  # minimal stub
-    # Logic intentionally deferred to future PR
-    docs = list(pdf_paths)
-    return IndexerResult(documents_indexed=len(docs), chunks_indexed=0)
+def run_indexer(*, pdf_paths: Iterable[str], language: str) -> IndexerResult:
+    settings = load_settings()
+    paths = list(pdf_paths)[:1]
+    chunks = run_two_stage_indexer(settings, paths, language=language)
+    return IndexerResult(documents_indexed=len(paths), chunks_indexed=len(chunks))

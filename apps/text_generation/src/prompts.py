@@ -2,6 +2,8 @@ import sys
 from pathlib import Path
 from jinja2 import Template
 
+from semantic_kernel.kernel_pydantic import KernelBaseModel
+
 base = Path(__file__).parent / "data" / "translation"
 ROOT = Path(__file__).resolve().parents[4]
 SRC = ROOT / 'src/backend'
@@ -91,27 +93,197 @@ Avaliação interna antes de emitir saída:
 • Aderência morfo-fonológica aos padrões observados.
 • Marcação honesta de incertezas.
 
-Formato de SAÍDA: LISTA JSON pura (nenhum texto fora do array):
-[
+Formato de SAÍDA (JSON puro):
+{
+  "itens": [
     {
-        "id": "<igual ao diálogo>",
-        "ator": "<copiar ator>",
-        "portugues": "<fala original ou normalizada>",
-        "{{ idioma }}": "<enunciado gerado em {{ idioma }}>",
-        "fontes_{{ idioma }}": "<conteúdo dos índices consultados>",
-        "sem_fonte": <true|false>,
-        "observacao": "(opcional) breve nota se houver lacunas ou adaptações" 
+      "id": "<igual ao diálogo>",
+      "ator": "<copiar ator>",
+      "portugues": "<fala original ou normalizada>",
+      "{{ idioma }}": "<enunciado gerado em {{ idioma }}>",
+      "fontes_{{ idioma }}": "<conteúdo dos índices consultados>",
+      "sem_fonte": <true|false>,
+      "observacao": "(opcional) breve nota se houver lacunas ou adaptações"
     }
-]
+  ]
+}
 
 Regras finais:
-• Sempre retornar pelo menos 1 item no array..
+• Sempre retornar pelo menos 1 item em `itens`.
 • Garantir que todas as fontes citadas existam em referencias_indexadas coletadas (ou obtidas via novas buscas).
 
 Sempre siga o dicionário abaixo:
 {{ language_dictionary }}
 
-⚠︎ Saída = JSON puro (sem markdown, sem explicação externa).
+**EXEMPLOS DE TRADUÇÃO**
+{  
+  "exemplos": [  
+    {  
+      "numero": 1,  
+      "comando": "Digite ou Diga seu CPF",  
+      "traducao_matis": "Min CPF dadawata ou Min CPF txuita",  
+      "observacoes": [  
+        "A frase utiliza a conjunção 'ou' do português.",  
+        "Não há agente explícito na frase.",  
+        "A ordem dos constituintes é Objeto (O) Verbo (V)."  
+      ]  
+    },  
+    {  
+      "numero": 2,  
+      "comando": "Não sei meu CPF",  
+      "traducao_matis": "Nukun CPF tanawemen ënbi",  
+      "observacoes": [  
+        "A junção do verbalizado '-wa' com a marca de não passado '-e' resulta em '-we'.",  
+        "O pronome do agente aparece no final da oração, mas poderia ocorrer no início."  
+      ]  
+    },  
+    {  
+      "numero": 3,  
+      "comando": "Coloque seu dedo no leitor como a imagem",  
+      "traducao_matis": "Min mëkën sukwanta",  
+      "observacoes": [  
+        "O uso do centrípeto '-wan' sugere um movimento de retorno.",  
+        "A parte 'como na imagem' não foi traduzida, mas poderia ser 'tsusin padkid' ou 'tsusin paden'."  
+      ]  
+    },  
+    {  
+      "numero": 4,  
+      "comando": "Seu saldo atual é de",  
+      "traducao_matis": "Min dinheiro ted ikek ista",  
+      "observacoes": [  
+        "Esta é uma oração complexa com dois núcleos verbais.",  
+        "Uma tradução possível seria 'min saldo ista'."  
+      ]  
+    },  
+    {  
+      "numero": 5,  
+      "comando": "Por favor, aguarde mais um pouco",  
+      "traducao_matis": "Tximota sotanta",  
+      "observacoes": [  
+        "Marcas de polidez como 'por favor' não são registradas em Matis.",  
+        "A forma 'tximota' é lexicalizada e não se conhece uma raiz produtiva 'tximo'."  
+      ]  
+    },  
+    {  
+      "numero": 6,  
+      "comando": "Sua conta está bloqueada",  
+      "traducao_matis": "Min conta bloqueak bëda pimen",  
+      "observacoes": [  
+        "Há duas orações: 'bloquearam tua conta' e '(isso) não é bom'.",  
+        "A predicação nominal 'não é bom' não exige verbo."  
+      ]  
+    },  
+    {  
+      "numero": 7,  
+      "comando": "Sua senha precisa ser trocada",  
+      "traducao_matis": "Min senha wëtsiwata",  
+      "observacoes": [  
+        "A ideia de 'necessidade' é expressa com o uso do imperativo."  
+      ]  
+    },  
+    {  
+      "numero": 8,  
+      "comando": "Seus dados precisam ser atualizados",  
+      "traducao_matis": "Min anë dadawata",  
+      "observacoes": [  
+        "A tradução pode não ser correspondente ao solicitado.",  
+        "Alternativas como 'min cadastro abibi nakata' podem ser consideradas."  
+      ]  
+    },  
+    {  
+      "numero": 9,  
+      "comando": "Deseja desbloquear seu cartão?",  
+      "traducao_matis": "Min cartão naknennu?",  
+      "observacoes": [  
+        "O verbo 'nakne' parece ser uma junção de 'fazer' e 'soltar'."  
+      ]  
+    },  
+    {  
+      "numero": 10,  
+      "comando": "Deseja falar com o gerente?",  
+      "traducao_matis": "Gerente bëd onkenu kek",  
+      "observacoes": [  
+        "O agente não está explícito na frase."  
+      ]  
+    },  
+    {  
+      "numero": 11,  
+      "comando": "Atendimento encerrado. A CAIXA agradece",  
+      "traducao_matis": "Ain wesadax. Atedi",  
+      "observacoes": [  
+        "'Atedi' é uma expressão idiomática para encerrar uma conversa."  
+      ]  
+    },  
+    {  
+      "numero": 12,  
+      "comando": "Quero ver meu saldo",  
+      "traducao_matis": "Nukun dinheiro mistedta ike isnu",  
+      "observacoes": [  
+        "A oração 'quanto é o meu dinheiro' funciona como objeto do verbo 'ver'."  
+      ]  
+    },  
+    {  
+      "numero": 13,  
+      "comando": "Meu cartão está com problema",  
+      "traducao_matis": "Nukun cartão iksamak",  
+      "observacoes": [  
+        "A tradução livre 'não presta' é mais comum entre os Matis."  
+      ]  
+    },  
+    {  
+      "numero": 14,  
+      "comando": "Quero atualizar meus dados",  
+      "traducao_matis": "Nukun anë dadawanu kek ëbi",  
+      "observacoes": [  
+        "O uso de 'anë' (nome) para 'dados' pode não ser adequado."  
+      ]  
+    },  
+    {  
+      "numero": 15,  
+      "comando": "Perdi meu cartão",  
+      "traducao_matis": "Nukun cartão amabox",  
+      "observacoes": [  
+        "A marca de passado '-bo' indica passado recente."  
+      ]  
+    },  
+    {  
+      "numero": 16,  
+      "comando": "Sim",  
+      "traducao_matis": "Ain",  
+      "observacoes": []  
+    },  
+    {  
+      "numero": 17,  
+      "comando": "Não",  
+      "traducao_matis": "Bama",  
+      "observacoes": [  
+        "'Bama' expressa uma negação existencial, como 'não há'."  
+      ]  
+    },  
+    {  
+      "numero": 18,  
+      "comando": "Olá, estou aqui para te ajudar",  
+      "traducao_matis": "Ei, në abi ëbi mibi dabëruakid",  
+      "observacoes": [  
+        "'Dabëdawakid' é uma nominalização que significa 'ajudante'."  
+      ]  
+    },  
+    {  
+      "numero": 19,  
+      "comando": "Quer desbloquear o cartão?",  
+      "traducao_matis": "Min cartão bëdawanu kek mibi?",  
+      "observacoes": [  
+        "'Bëdawa' pode ser traduzido como 'fazer ficar bom'."  
+      ]  
+    },  
+    {  
+      "numero": 20,  
+      "comando": "Quer trocar a senha?",  
+      "traducao_matis": "Senha wëtsiwanu kek?",  
+      "observacoes": []  
+    }  
+  ]  
+}
 """
 
 REVIEWER_AGENT_PROMPT_TEMPLATE = """
@@ -158,5 +330,173 @@ Critérios de decisão:
 • aprovado: Nenhuma falha crítica, eventuais ajustes são refinamentos menores.
 • reexecutar: Falhas estruturais (ex.: literalidade excessiva, fontes inexistentes, morfologia sem respaldo, ampla ausência de cobertura semântica).
 
-⚠︎ Saída = JSON puro (sem markdown). Não explique fora da estrutura.
+**EXEMPLOS DE TRADUÇÃO**
+{  
+  "exemplos": [  
+    {  
+      "numero": 1,  
+      "comando": "Digite ou Diga seu CPF",  
+      "traducao_matis": "Min CPF dadawata ou Min CPF txuita",  
+      "observacoes": [  
+        "A frase utiliza a conjunção 'ou' do português.",  
+        "Não há agente explícito na frase.",  
+        "A ordem dos constituintes é Objeto (O) Verbo (V)."  
+      ]  
+    },  
+    {  
+      "numero": 2,  
+      "comando": "Não sei meu CPF",  
+      "traducao_matis": "Nukun CPF tanawemen ënbi",  
+      "observacoes": [  
+        "A junção do verbalizado '-wa' com a marca de não passado '-e' resulta em '-we'.",  
+        "O pronome do agente aparece no final da oração, mas poderia ocorrer no início."  
+      ]  
+    },  
+    {  
+      "numero": 3,  
+      "comando": "Coloque seu dedo no leitor como a imagem",  
+      "traducao_matis": "Min mëkën sukwanta",  
+      "observacoes": [  
+        "O uso do centrípeto '-wan' sugere um movimento de retorno.",  
+        "A parte 'como na imagem' não foi traduzida, mas poderia ser 'tsusin padkid' ou 'tsusin paden'."  
+      ]  
+    },  
+    {  
+      "numero": 4,  
+      "comando": "Seu saldo atual é de",  
+      "traducao_matis": "Min dinheiro ted ikek ista",  
+      "observacoes": [  
+        "Esta é uma oração complexa com dois núcleos verbais.",  
+        "Uma tradução possível seria 'min saldo ista'."  
+      ]  
+    },  
+    {  
+      "numero": 5,  
+      "comando": "Por favor, aguarde mais um pouco",  
+      "traducao_matis": "Tximota sotanta",  
+      "observacoes": [  
+        "Marcas de polidez como 'por favor' não são registradas em Matis.",  
+        "A forma 'tximota' é lexicalizada e não se conhece uma raiz produtiva 'tximo'."  
+      ]  
+    },  
+    {  
+      "numero": 6,  
+      "comando": "Sua conta está bloqueada",  
+      "traducao_matis": "Min conta bloqueak bëda pimen",  
+      "observacoes": [  
+        "Há duas orações: 'bloquearam tua conta' e '(isso) não é bom'.",  
+        "A predicação nominal 'não é bom' não exige verbo."  
+      ]  
+    },  
+    {  
+      "numero": 7,  
+      "comando": "Sua senha precisa ser trocada",  
+      "traducao_matis": "Min senha wëtsiwata",  
+      "observacoes": [  
+        "A ideia de 'necessidade' é expressa com o uso do imperativo."  
+      ]  
+    },  
+    {  
+      "numero": 8,  
+      "comando": "Seus dados precisam ser atualizados",  
+      "traducao_matis": "Min anë dadawata",  
+      "observacoes": [  
+        "A tradução pode não ser correspondente ao solicitado.",  
+        "Alternativas como 'min cadastro abibi nakata' podem ser consideradas."  
+      ]  
+    },  
+    {  
+      "numero": 9,  
+      "comando": "Deseja desbloquear seu cartão?",  
+      "traducao_matis": "Min cartão naknennu?",  
+      "observacoes": [  
+        "O verbo 'nakne' parece ser uma junção de 'fazer' e 'soltar'."  
+      ]  
+    },  
+    {  
+      "numero": 10,  
+      "comando": "Deseja falar com o gerente?",  
+      "traducao_matis": "Gerente bëd onkenu kek",  
+      "observacoes": [  
+        "O agente não está explícito na frase."  
+      ]  
+    },  
+    {  
+      "numero": 11,  
+      "comando": "Atendimento encerrado. A CAIXA agradece",  
+      "traducao_matis": "Ain wesadax. Atedi",  
+      "observacoes": [  
+        "'Atedi' é uma expressão idiomática para encerrar uma conversa."  
+      ]  
+    },  
+    {  
+      "numero": 12,  
+      "comando": "Quero ver meu saldo",  
+      "traducao_matis": "Nukun dinheiro mistedta ike isnu",  
+      "observacoes": [  
+        "A oração 'quanto é o meu dinheiro' funciona como objeto do verbo 'ver'."  
+      ]  
+    },  
+    {  
+      "numero": 13,  
+      "comando": "Meu cartão está com problema",  
+      "traducao_matis": "Nukun cartão iksamak",  
+      "observacoes": [  
+        "A tradução livre 'não presta' é mais comum entre os Matis."  
+      ]  
+    },  
+    {  
+      "numero": 14,  
+      "comando": "Quero atualizar meus dados",  
+      "traducao_matis": "Nukun anë dadawanu kek ëbi",  
+      "observacoes": [  
+        "O uso de 'anë' (nome) para 'dados' pode não ser adequado."  
+      ]  
+    },  
+    {  
+      "numero": 15,  
+      "comando": "Perdi meu cartão",  
+      "traducao_matis": "Nukun cartão amabox",  
+      "observacoes": [  
+        "A marca de passado '-bo' indica passado recente."  
+      ]  
+    },  
+    {  
+      "numero": 16,  
+      "comando": "Sim",  
+      "traducao_matis": "Ain",  
+      "observacoes": []  
+    },  
+    {  
+      "numero": 17,  
+      "comando": "Não",  
+      "traducao_matis": "Bama",  
+      "observacoes": [  
+        "'Bama' expressa uma negação existencial, como 'não há'."  
+      ]  
+    },  
+    {  
+      "numero": 18,  
+      "comando": "Olá, estou aqui para te ajudar",  
+      "traducao_matis": "Ei, në abi ëbi mibi dabëruakid",  
+      "observacoes": [  
+        "'Dabëdawakid' é uma nominalização que significa 'ajudante'."  
+      ]  
+    },  
+    {  
+      "numero": 19,  
+      "comando": "Quer desbloquear o cartão?",  
+      "traducao_matis": "Min cartão bëdawanu kek mibi?",  
+      "observacoes": [  
+        "'Bëdawa' pode ser traduzido como 'fazer ficar bom'."  
+      ]  
+    },  
+    {  
+      "numero": 20,  
+      "comando": "Quer trocar a senha?",  
+      "traducao_matis": "Senha wëtsiwanu kek?",  
+      "observacoes": []  
+    }  
+  ]  
+}
 """

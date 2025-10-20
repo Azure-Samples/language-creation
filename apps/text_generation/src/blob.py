@@ -6,22 +6,10 @@ import tempfile
 import shutil
 import pathlib
 
-try:  # pragma: no cover - allow module import without FastAPI during tests
-	from fastapi import UploadFile
-except ImportError:  # pragma: no cover - minimal stub for type checking
-	from typing import Any
+from fastapi import UploadFile
 
-	class UploadFile:  # type: ignore[misc]
-		def __init__(self, filename: str = "", file: BinaryIO | None = None) -> None:
-			self.filename = filename
-			self.file = file
-
-try:  # pragma: no cover - optional for unit tests
-	from azure.identity import DefaultAzureCredential  # type: ignore[import-not-found]
-	from azure.storage.blob import BlobServiceClient  # type: ignore[import-not-found]
-except ImportError:  # pragma: no cover - provide sentinels when azure packages missing
-	DefaultAzureCredential = None  # type: ignore[assignment]
-	BlobServiceClient = None  # type: ignore[assignment]
+from azure.identity import DefaultAzureCredential  # type: ignore[import-not-found]
+from azure.storage.blob import BlobServiceClient  # type: ignore[import-not-found]
 
 from config.settings import BlobConfig
 

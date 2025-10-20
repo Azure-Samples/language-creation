@@ -26,14 +26,18 @@ from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
 from semantic_kernel.contents import ChatHistory, ChatMessageContent, AuthorRole
 from semantic_kernel.functions.kernel_arguments import KernelArguments
 
-from app.plugins import PDFLoader, search_plugin
-from app.cases.prompts import (
-    BASE_PROMPT_TEMPLATE, DIALOGUE_AGENT_PROMPT_TEMPLATE, TRANSLATOR_AGENT_PROMPT_TEMPLATE, REVIEWER_AGENT_PROMPT_TEMPLATE, render_prompt
+from src.ingest_data.retrieve import PDFLoader, AzureAISearchTool
+from src.prompts import (
+    BASE_PROMPT_TEMPLATE,
+    DIALOGUE_AGENT_PROMPT_TEMPLATE,
+    TRANSLATOR_AGENT_PROMPT_TEMPLATE,
+    REVIEWER_AGENT_PROMPT_TEMPLATE,
+    render_prompt
 )
 
 load_dotenv()
 ROOT = Path(__file__).resolve().parents[4]
-SRC = ROOT / "src" / "backend"
+SRC = ROOT / "text_generation" / "src"
 
 LOG_LEVEL = getattr(logging, os.getenv("TRANSLIT_LOG_LEVEL", "INFO").upper(), logging.INFO)
 logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -42,14 +46,38 @@ logger = logging.getLogger("transliteration")
 _PROGRESS_FILE_LOCK = None
 
 
+def _env(*keys: str, default: str = "") -> str:
+    for key in keys:
+        value = os.getenv(key)
+        if value:
+            return value
+    return default
+
+
 def build_kernel() -> sk.Kernel:
-    api_key = os.getenv("AZURE_FOUNDRY_KEY", "") or os.getenv("AZURE_OPENAI_API_KEY", "")
-    endpoint = os.getenv("AZURE_FOUNDRY_URL", "") or os.getenv("AZURE_OPENAI_ENDPOINT", "")
+    api_key = _env("AZURE_TRANSLATION_KEY")
+    endpoint = _env("AZURE_TRANSLATION_ENDPOINT")
+    if not endpoint:
+        raise RuntimeError("Azure OpenAI endpoint not configured")
+
+    dialogue_deployment = _env(
+        "AZURE_DIALOGUE_DEPLOYMENT",
+        default="gpt-4.1",
+    )
+    translator_deployment = _env(
+        "AZURE_TRANSLATOR_DEPLOYMENT",
+        default="gpt-5-mini",
+    )
+    reviewer_deployment = _env(
+        "AZURE_REVIEW_DEPLOYMENT",
+        default="gpt-5-pro",
+    )
+
     kernel = sk.Kernel()
     for sid, dep in (
-        ("default", os.getenv("AZURE_DIALOGUE_DEPLOYMENT", "contractor-4o")),
-        ("gpt-5-mini", os.getenv("AZURE_TRANSLATOR_DEPLOYMENT", "gpt-5-mini")),
-        ("reasoning", os.getenv("AZURE_REVIEW_DEPLOYMENT", "o3-mini")),
+        ("default", dialogue_deployment),
+        ("gpt-5-mini", translator_deployment),
+        ("reasoning", reviewer_deployment),
     ):
         kernel.add_service(
             AzureChatCompletion(
@@ -57,10 +85,18 @@ def build_kernel() -> sk.Kernel:
                 api_key=api_key,
                 deployment_name=dep,
                 endpoint=endpoint,
-                api_version=os.getenv("AZURE_OPENAI_API_VERSION", "2024-12-01-preview"),
+                api_version=_env("AZURE_OPENAI_API_VERSION", default="2024-12-01-preview"),
             )
         )
-    for plugin in [PDFLoader(), *search_plugin]:
+    plugins: List[Any] = [PDFLoader()]
+    search_endpoint = _env("AZURE_AI_SEARCH_ENDPOINT", "AZURE_SEARCH_ENDPOINT", "AZURE_AI_SEARCH_SERVICE")
+    search_index = _env("AZURE_SEARCH_INDEX", "PDF_INDEX_NAME", "AZURE_AI_INDEX")
+    search_key = _env("AZURE_AI_SEARCH_KEY", "AZURE_SEARCH_API_KEY")
+    if search_endpoint and search_index and search_key:
+        plugins.append(AzureAISearchTool(search_endpoint, search_index, search_key))
+    else:
+        logger.warning("Azure AI Search environment variables missing; Search plugin not registered.")
+    for plugin in plugins:
         kernel.add_plugin(plugin, plugin.__class__.__name__)
     return kernel
 
@@ -158,7 +194,7 @@ async def fetch_references(kernel: sk.Kernel, dialogue_entry: dict[str, Any], id
 
 
 async def generate_dialogues(kernel: sk.Kernel, idioma: str) -> List[Dict[str, Any]]:
-    scenarios_dir = ROOT / "notebooks" / "data" / "translation"
+    scenarios_dir = ROOT / "text_generation" / ".data"
     case_files = ["case_01.json", "case_02.json", "case_03.json"]
     cases_content: Dict[str, Any] = {}
     for fname in case_files:

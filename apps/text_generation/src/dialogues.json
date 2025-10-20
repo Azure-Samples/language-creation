@@ -1,0 +1,127 @@
+[
+  {
+    "id": "1.1",
+    "ator": "Anjalina Matis",
+    "fala": "Foram três dias de viagem no navio. Estou ansiosa para chegar ao Brasil."
+  },
+  {
+    "id": "2.1",
+    "ator": "Anjalina Matis",
+    "fala": "Finalmente cheguei em Atalaia, Alagoas. Espero que tudo corra bem no centro de acolhida."
+  },
+  {
+    "id": "3.1",
+    "ator": "Atendente Local",
+    "fala": "Bem-vinda a Atalaia! Eu falo o seu idioma e posso ajudar no que precisar."
+  },
+  {
+    "id": "3.2",
+    "ator": "Anjalina Matis",
+    "fala": "Muito obrigada, estou um pouco nervosa, mas feliz de ser compreendida."
+  },
+  {
+    "id": "4.1",
+    "ator": "Atendente Local",
+    "fala": "Por favor, siga até aquele terminal de autoatendimento para iniciar seu cadastro."
+  },
+  {
+    "id": "4.2",
+    "ator": "Anjalina Matis",
+    "fala": "Claro, vou até o dispositivo agora."
+  },
+  {
+    "id": "5.1",
+    "ator": "Terminal de Autoatendimento",
+    "fala": "Por favor, coloque seu dedo no leitor biométrico para identificarmos você."
+  },
+  {
+    "id": "5.2",
+    "ator": "Anjalina Matis",
+    "fala": "Pronto, acabei de colocar meu dedo para a biometria."
+  },
+  {
+    "id": "6.1",
+    "ator": "Sistema de IA",
+    "fala": "Estamos analisando suas principais necessidades para te ajudar da melhor forma."
+  },
+  {
+    "id": "7.1",
+    "ator": "Sistema de IA",
+    "fala": "Detectamos que você está sem seu cartão. Gostaria de solicitar um novo?"
+  },
+  {
+    "id": "7.2",
+    "ator": "Anjalina Matis",
+    "fala": "Sim, por favor, perdi meu cartão durante a viagem."
+  },
+  {
+    "id": "7.3",
+    "ator": "Terminal de Autoatendimento",
+    "fala": "Novo cartão sendo emitido. Por favor, aguarde a entrega."
+  },
+  {
+    "id": "7.4",
+    "ator": "Atendente Local",
+    "fala": "Aqui está seu novo cartão. Guarde-o em local seguro."
+  },
+  {
+    "id": "8.1",
+    "ator": "Sistema de Tradução",
+    "fala": "Todas as informações estão disponíveis no seu idioma para facilitar o entendimento."
+  },
+  {
+    "id": "9.1",
+    "ator": "Terminal de Autoatendimento",
+    "fala": "Vamos verificar os serviços disponíveis automaticamente: Atualização Cadastral, Disponibilidade dos Benefícios, Saldo, Bloqueio de Conta ou do Cartão."
+  },
+  {
+    "id": "9.2",
+    "ator": "Anjalina Matis",
+    "fala": "Gostaria de atualizar meus dados e conferir o saldo."
+  },
+  {
+    "id": "10.1",
+    "ator": "Terminal de Autoatendimento",
+    "fala": "Você prefere continuar a resolver suas questões pelo autoatendimento ou gostaria de falar com o gerente?"
+  },
+  {
+    "id": "10.2",
+    "ator": "Anjalina Matis",
+    "fala": "Prefiro tentar resolver automaticamente primeiro."
+  },
+  {
+    "id": "11.1",
+    "ator": "Terminal de Autoatendimento",
+    "fala": "Vamos dar início à atualização de seus dados cadastrais. Caso queira trocar a senha, também é possível."
+  },
+  {
+    "id": "11.2",
+    "ator": "Anjalina Matis",
+    "fala": "Gostaria de atualizar meu endereço e também trocar minha senha."
+  },
+  {
+    "id": "11.3",
+    "ator": "Terminal de Autoatendimento",
+    "fala": "Dados atualizados e senha alterada com sucesso!"
+  },
+  {
+    "id": "10.3",
+    "ator": "Terminal de Autoatendimento",
+    "fala": "Se desejar, você ainda pode conversar com um gerente a qualquer momento."
+  },
+  {
+    "id": "10.4",
+    "ator": "Anjalina Matis",
+    "fala": "Acho melhor falar com o gerente para tirar outras dúvidas."
+  },
+  {
+    "id": "12.1",
+    "ator": "Gerente",
+    "fala": "Olá Anjalina, sou o gerente e estou aqui para ajudá-la. Temos tradução automática para facilitar nossa comunicação."
+  },
+  {
+    "id": "12.2",
+    "ator": "Anjalina Matis",
+    "fala": "Obrigada, me sinto mais segura sabendo que posso esclarecer tudo agora."
+  }
+]
