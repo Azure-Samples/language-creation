@@ -20,8 +20,8 @@ from .synthetization import (
 )
 from .transcription import AMLModelLocator, MLFlowTranscriptionService
 from .translation import (
-    FoundryTranslationAgent,
-    FoundryTranslationConfig,
+    AzureInferenceTranslationAgent,
+    AzureInferenceTranslationConfig,
     TranslationInput,
 )
 
@@ -79,7 +79,7 @@ tags_metadata: list[dict] = [
 description: str = """
 Language creation backend exposing three capabilities:
 
-* Translation powered by an Azure AI Foundry (Azure OpenAI) deployment.
+* Translation powered by Azure AI Inference chat completions.
 * Transcription powered by an MLflow model hosted in Azure Machine Learning.
 * Text-to-speech synthetisation powered by Azure AI Speech with SSML.
 """
@@ -101,9 +101,9 @@ app.add_middleware(
 
 
 @lru_cache
-def get_translation_agent() -> FoundryTranslationAgent:
-    config = FoundryTranslationConfig.from_env()
-    return FoundryTranslationAgent(config=config)
+def get_translation_agent() -> AzureInferenceTranslationAgent:
+    config = AzureInferenceTranslationConfig.from_env()
+    return AzureInferenceTranslationAgent(config=config)
 
 
 @lru_cache

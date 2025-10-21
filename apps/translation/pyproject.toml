@@ -11,22 +11,16 @@ requires-python = ">=3.13, <4.0"
 
 dependencies = [
     "pydantic",
-    "semantic-kernel>=1.35.3,<2.0.0",
-    "pypdf[crypto]>=5.4.0,<6.0.0",
     "azure-core",
     "azure-identity",
-    "azure-cosmos>=4.9.0,<5.0.0",
-    "azure-storage-blob>=12.24.0,<13.0.0",
     "azure-cognitiveservices-speech>=1.43.0,<2.0.0",
-    "azure-search-documents>=11.5.2,<12.0.0",
-    "azure-cognitiveservices-search-websearch>=2.0.1,<3.0.0",
-    "azure-ai-projects>=1.0.0,<2.0.0",
-    "azure-ai-inference>=1.0.0b9,<1.1.0",
-    "azure-ai-agents>=1.2.0b3,<1.3.0",
+    "azure-ai-inference",
     "fastapi>=0.116.1,<0.117.0",
     "psutil>=7.0.0,<8.0.0",
     "uvicorn>=0.35.0,<0.36.0",
-    "python-multipart>=0.0.20,<0.1.0"
+    "python-multipart>=0.0.20,<0.1.0",
+    "joblib>=1.5.2",
+    "mlflow-skinny>=3.5.0,<3.6.0",
 ]
 
 [project.urls]
@@ -47,6 +41,9 @@ lint = [
     "pylint",
     "isort",
     "black[jupyter]>=25.1.0,<26.0.0",
+]
+mlflow = [
+    "mlflow>=3.5.0,<3.6.0",
 ]
 docs = [
     "mkdocs",

@@ -1,28 +1,32 @@
-"""Translation helpers built around an Azure AI Foundry agent.
-
-This module exposes a small façade that knows how to call an Azure OpenAI
-deployment (a.k.a. Azure AI Foundry) to translate text between languages.  The
-public surface sticks to dataclasses so our FastAPI layer can stay slim and the
-behaviour is easy to unit-test.
-"""
+"""Translation helpers backed by Azure AI Inference chat completions."""
 
 from __future__ import annotations
 
 import os
 import time
 from dataclasses import dataclass
-from typing import Optional
 
-from azure.ai.projects import AIProjectClient
-from azure.ai.agents.models import (
-	AgentThreadCreationOptions,
-	ListSortOrder,
-	ThreadMessageOptions,
-)
+from azure.ai.inference import ChatCompletionsClient
+from azure.ai.inference.models import SystemMessage, UserMessage
+from azure.core.credentials import AzureKeyCredential
 from azure.core.exceptions import HttpResponseError
 from azure.identity import DefaultAzureCredential
 
 from src import logger
+
+
+def _to_int(value: str | None, default: int) -> int:
+	try:
+		return int(value) if value is not None else default
+	except ValueError:
+		return default
+
+
+def _to_float(value: str | None, default: float) -> float:
+	try:
+		return float(value) if value is not None else default
+	except ValueError:
+		return default
 
 
 @dataclass(frozen=True)
@@ -36,7 +40,7 @@ class TranslationInput:
 
 @dataclass(frozen=True)
 class TranslationOutput:
-	"""Result produced by the translation agent."""
+	"""Result produced by the translation client."""
 
 	translated_text: str
 	latency_ms: float
@@ -44,73 +48,72 @@ class TranslationOutput:
 
 
 @dataclass(frozen=True)
-class FoundryTranslationConfig:
-	"""Runtime configuration collected from the environment."""
+class AzureInferenceTranslationConfig:
+	"""Settings required to call Azure AI Inference chat completions."""
 
 	endpoint: str
-	project: str
 	deployment: str
-	api_version: str
-	agent_id: Optional[str]
-	agent_name: str
-	instructions: str
+	system_prompt: str
+	max_tokens: int
+	temperature: float
+	top_p: float
+	presence_penalty: float
+	frequency_penalty: float
 
 	@classmethod
-	def from_env(cls) -> "FoundryTranslationConfig":
-		endpoint = os.getenv("AZURE_FOUNDRY_URL") or os.getenv("AZURE_OPENAI_ENDPOINT")
-		project = os.getenv("AZURE_FOUNDRY_PROJECT_NAME")
-		deployment = os.getenv("AZURE_FOUNDRY_TRANSLATION_DEPLOYMENT") or os.getenv(
-			"AZURE_OPENAI_TRANSLATION_DEPLOYMENT"
+	def from_env(cls) -> "AzureInferenceTranslationConfig":
+		endpoint = os.getenv("AZURE_INFERENCE_ENDPOINT") or os.getenv(
+			"AZURE_INFERENCE_SDK_ENDPOINT"
 		)
-		api_version = os.getenv("AZURE_OPENAI_API_VERSION", "2024-05-01-preview")
-		agent_id = os.getenv("AZURE_FOUNDRY_TRANSLATION_AGENT_ID")
-		agent_name = os.getenv("AZURE_FOUNDRY_TRANSLATION_AGENT_NAME", "translation-agent")
-		instructions = os.getenv(
-			"AZURE_FOUNDRY_TRANSLATION_AGENT_INSTRUCTIONS",
-			(
-				"You are a professional translator. Translate the user-provided text from the specified "
-				"source language into the specified target language. Respond with only the translated text "
-				"and preserve formatting when reasonable."
-			),
+		deployment = os.getenv("AZURE_INFERENCE_TRANSLATION_DEPLOYMENT") or os.getenv(
+			"AZURE_INFERENCE_SDK_DEPLOYMENT",
+			"Llama-4-Maverick-17B-128E-Instruct-FP8",
+		)
+		system_prompt = os.getenv(
+			"AZURE_INFERENCE_TRANSLATION_SYSTEM_PROMPT",
+			"You are a professional translator. Translate text between the provided language pair.",
+		)
+		max_tokens = _to_int(os.getenv("AZURE_INFERENCE_TRANSLATION_MAX_TOKENS"), 1024)
+		temperature = _to_float(os.getenv("AZURE_INFERENCE_TRANSLATION_TEMPERATURE"), 0.3)
+		top_p = _to_float(os.getenv("AZURE_INFERENCE_TRANSLATION_TOP_P"), 0.95)
+		presence_penalty = _to_float(
+			os.getenv("AZURE_INFERENCE_TRANSLATION_PRESENCE_PENALTY"),
+			0.0,
+		)
+		frequency_penalty = _to_float(
+			os.getenv("AZURE_INFERENCE_TRANSLATION_FREQUENCY_PENALTY"),
+			0.0,
 		)
 		if not endpoint:
-			raise ValueError("Azure Foundry endpoint not configured.")
-		if not project:
-			raise ValueError("Azure Foundry project name not configured.")
+			raise ValueError("Azure AI Inference endpoint not configured.")
 		if not deployment:
-			raise ValueError("Azure Foundry deployment name not configured.")
+			raise ValueError("Azure AI Inference deployment name not configured.")
 		return cls(
 			endpoint=endpoint,
-			project=project,
 			deployment=deployment,
-			api_version=api_version,
-			agent_id=agent_id,
-			agent_name=agent_name,
-			instructions=instructions,
+			system_prompt=system_prompt,
+			max_tokens=max_tokens,
+			temperature=temperature,
+			top_p=top_p,
+			presence_penalty=presence_penalty,
+			frequency_penalty=frequency_penalty,
 		)
 
 
-class FoundryTranslationAgent:
-	"""Thin wrapper around Azure OpenAI chat completions used for translation."""
+class AzureInferenceTranslationAgent:
+	"""Wrapper around Azure AI Inference chat completions to translate text."""
 
 	def __init__(
 		self,
-		config: FoundryTranslationConfig,
-		credential: DefaultAzureCredential | None = None,
+		config: AzureInferenceTranslationConfig,
+		credential: DefaultAzureCredential | AzureKeyCredential | None = None,
 	) -> None:
 		self._config = config
-		self._credential = credential or DefaultAzureCredential()
-		self._project_client = AIProjectClient(
+		self._credential = credential or self._resolve_credential()
+		self._client = ChatCompletionsClient(
 			endpoint=self._config.endpoint,
-			project_name=self._config.project,
 			credential=self._credential,
 		)
-		self._agents_client = self._project_client.agents
-		self._agent_id = self._config.agent_id or self._create_agent()
-
-	@property
-	def model_name(self) -> str:
-		return self._config.deployment
 
 	def translate(self, payload: TranslationInput) -> TranslationOutput:
 		if not payload.text or not payload.text.strip():
@@ -118,86 +121,80 @@ class FoundryTranslationAgent:
 
 		user_prompt = (
 			f"Translate the following text from {payload.source_language} "
-			f"into {payload.target_language}.\n\n{payload.text}"
+			f"into {payload.target_language}.\n\n{payload.text.strip()}"
 		)
+		messages = [
+			SystemMessage(content=self._config.system_prompt),
+			UserMessage(content=user_prompt),
+		]
 
 		logger.debug(
-			"Sending translation request via Azure Foundry deployment '%s'",
+			"Requesting translation via Azure AI Inference deployment '%s'",
 			self._config.deployment,
 		)
-
 		start = time.perf_counter()
 		try:
-			thread = self._agents_client.threads.create(
-				AgentThreadCreationOptions(
-					messages=[
-						ThreadMessageOptions(
-							role="user",
-							content=user_prompt,
-						)
-					]
-				)
+			response = self._client.complete(
+				messages=messages,
+				model=self._config.deployment,
+				max_tokens=self._config.max_tokens,
+				temperature=self._config.temperature,
+				top_p=self._config.top_p,
+				presence_penalty=self._config.presence_penalty,
+				frequency_penalty=self._config.frequency_penalty,
 			)
-			self._agents_client.runs.create_and_process(
-				thread_id=thread.id,
-				agent_id=self._agent_id,
-				temperature=0.0,
-				max_completion_tokens=1024,
-			)
-		except HttpResponseError as err:
-			logger.exception("Azure Foundry translation failed")
-			raise RuntimeError("Translation request to Azure Foundry failed.") from err
+		except HttpResponseError as exc:
+			logger.exception("Azure AI Inference translation request failed")
+			raise RuntimeError("Translation request to Azure AI Inference failed.") from exc
 
 		latency_ms = (time.perf_counter() - start) * 1000
-
-		translated_text = self._extract_latest_assistant_message(thread.id)
+		translated_text = self._extract_text(response)
 		if not translated_text:
-			raise RuntimeError("Azure Foundry agent did not return a translation.")
+			raise RuntimeError("Azure AI Inference did not return translated text.")
 		logger.debug("Translation completed in %.2f ms", latency_ms)
 		return TranslationOutput(
-			translated_text=translated_text.strip(),
+			translated_text=translated_text,
 			latency_ms=latency_ms,
 			model=self._config.deployment,
 		)
 
-	@staticmethod
-	def _parse_text_messages(message) -> str:
-		text_messages = getattr(message, "text_messages", None)
-		if not text_messages:
-			return ""
-		latest = text_messages[-1]
-		text_value = getattr(latest, "text", None)
-		if text_value and hasattr(text_value, "value"):
-			return text_value.value
-		return str(text_messages[-1])
+	def _resolve_credential(self) -> DefaultAzureCredential | AzureKeyCredential:
+		api_key = os.getenv("AZURE_INFERENCE_SDK_KEY")
+		if api_key:
+			logger.debug("Using AzureKeyCredential for Azure AI Inference client")
+			return AzureKeyCredential(api_key)
+		logger.debug("Using DefaultAzureCredential for Azure AI Inference client")
+		return DefaultAzureCredential()
 
-	def _extract_latest_assistant_message(self, thread_id: str) -> str:
-		messages = self._agents_client.messages.list(
-			thread_id=thread_id,
-			order=ListSortOrder.DESCENDING,
-		)
-		for message in messages:
-			if getattr(message, "role", None) == "assistant":
-				return self._parse_text_messages(message)
+	@staticmethod
+	def _extract_text(response) -> str:
+		choices = getattr(response, "choices", None)
+		if not choices:
+			return ""
+		for choice in choices:
+			message = getattr(choice, "message", None)
+			if not message:
+				continue
+			content = getattr(message, "content", None)
+			if not content:
+				continue
+			text_fragments: list[str] = []
+			for item in content:
+				text_value = getattr(item, "text", None)
+				if text_value:
+					text_fragments.append(str(text_value))
+			if text_fragments:
+				return "".join(text_fragments).strip()
 		return ""
 
-	def _create_agent(self) -> str:
-		logger.info(
-			"Creating translation agent in project '%s' using deployment '%s'",
-			self._config.project,
-			self._config.deployment,
-		)
-		agent = self._agents_client.create_agent(
-			name=self._config.agent_name,
-			model=self._config.deployment,
-			instructions=self._config.instructions,
-		)
-		return agent.id
+	@property
+	def model_name(self) -> str:
+		return self._config.deployment
 
 
 __all__ = [
-	"FoundryTranslationAgent",
-	"FoundryTranslationConfig",
+	"AzureInferenceTranslationAgent",
+	"AzureInferenceTranslationConfig",
 	"TranslationInput",
 	"TranslationOutput",
 ]

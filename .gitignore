@@ -113,6 +113,7 @@ StyleCopReport.xml
 *.pidb
 *.svclog
 *.scc
+*.egg*
 .next/
 
 # Chutzpah Test files
