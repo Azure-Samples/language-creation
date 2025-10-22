@@ -5,7 +5,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Optional, Type
 
-from config.settings import CosmosSettings
+from src.config.settings import CosmosSettings
 from src import logger
 
 

@@ -31,6 +31,15 @@ class TranslationPayload(BaseModel):
     source_language: str = Field(..., min_length=2)
     target_language: str = Field(..., min_length=2)
 
+    class Config:
+        schema_extra = {
+            "example": {
+                "text": "Hello, how are you?",
+                "source_language": "en",
+                "target_language": "mtr"  # ISO or custom code for indigenous language
+            }
+        }
+
 
 class TranslationResponse(BaseModel):
     translation: str
@@ -147,6 +156,26 @@ async def health_check(request: Request) -> JSONResponse:
 
 @app.post("/translate", response_model=TranslationResponse, tags=["Translation"])
 async def translate_text(payload: TranslationPayload) -> TranslationResponse:
+    """
+        Translate text between languages.
+
+        This endpoint accepts text plus explicit source and target language codes. For indigenous
+        languages you can use ISO codes when available or project-specific codes (e.g. `mtr`).
+
+        Example
+
+        ```json
+        {
+            "text": "Hello, how are you?",
+            "source_language": "en",
+            "target_language": "mtr"
+        }
+        ```
+
+        Important notes:
+        - `source_language` and `target_language` are used to form the prompt for the model.
+        - If translation fails, the endpoint returns 500 with details.
+    """
     try:
         agent = get_translation_agent()
     except Exception as exc:  # pragma: no cover - defensive path
@@ -169,25 +198,79 @@ async def translate_text(payload: TranslationPayload) -> TranslationResponse:
 async def transcribe_audio(
     audio_file: UploadFile = File(...),
 ) -> TranscriptionResponse:
+    """
+    Transcribe an audio file to text.
+
+    Accepts multipart form uploads with a single file field named `audio_file`.
+    Supported content types: audio/wav, audio/x-wav, audio/mpeg, audio/ogg, audio/webm, audio/opus.
+
+    The returned transcription is produced by the deployed MLflow model and will be in
+    the language the model was trained for. To translate the transcription, call `/translate`.
+
+    Example usage (curl):
+
+    ```bash
+    curl -X POST "https://<host>/transcribe" -F "audio_file=@sample.wav;type=audio/wav"
+    ```
+
+    Error handling:
+    - 400: empty upload
+    - 415: unsupported content type
+    - 500: model runtime error
+    """
     try:
         service = get_transcription_service()
     except Exception as exc:  # pragma: no cover - defensive path
         _handle_dependency_error(exc)
 
+    # Validate content type and size (example limits)
+    content_type = (audio_file.content_type or "").lower()
+    allowed_types = {"audio/wav", "audio/x-wav", "audio/mpeg", "audio/ogg", "audio/webm", "audio/opus"}
+    if content_type not in allowed_types:
+        raise HTTPException(status_code=415, detail=f"Unsupported audio content type: {content_type}. Supported: {sorted(list(allowed_types))}")
+
     audio_bytes = await audio_file.read()
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Uploaded audio stream is empty.")
 
-    result = service.transcribe(audio_bytes, content_type=audio_file.content_type)
+    # The transcription service returns text in the model's configured output language.
+    # If you want translation of the transcription into a target language, call the /translate endpoint
+    # with source_language set to the detected language (if the model returns it) or the language code.
+    try:
+        result = service.transcribe(audio_bytes, content_type=audio_file.content_type)
+    except Exception as exc:  # pragma: no cover - propagate model errors
+        logger.exception("Transcription failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Transcription model error: " + str(exc))
     return TranscriptionResponse(text=result.text)
 
 
 @app.post("/synthetize", response_model=SynthetizeResponse, tags=["Synthetization"])
 async def synthetize_text(payload: SynthetizePayload) -> SynthetizeResponse:
+    """
+    Generate audio (SSML) from text using Azure Speech.
+
+    Payload fields:
+    - `text` (required): text to synthesise
+    - `voice` (optional): voice identifier, e.g. `en-US-JennyNeural`
+    - `style` (optional): speaking style, depends on the voice (e.g. `cheerful`)
+    - `role` (optional): role metadata to further modify prosody where supported
+
+    The response contains base64 audio (`audio_base64`) along with the SSML used to produce it.
+
+    SSML is useful to fine tune prosody, pronunciation and audio features. You can reuse or edit
+    the returned `ssml` to reproduce or tweak audio in subsequent calls.
+
+    Error handling:
+    - 400: missing text
+    - 500: Azure Speech runtime error
+    """
     try:
         synthesizer = get_speech_synthesizer()
     except Exception as exc:  # pragma: no cover - defensive path
         _handle_dependency_error(exc)
+
+    if not payload.text or not payload.text.strip():
+        raise HTTPException(status_code=400, detail="Synthetize text must be provided and non-empty.")
 
     parameters = SynthesisParameters(
         text=payload.text,

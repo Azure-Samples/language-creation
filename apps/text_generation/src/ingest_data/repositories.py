@@ -126,6 +126,35 @@ class CosmosTranslationRepository:
         )
         await self._persist(document)
 
+    async def append_iteration(
+        self,
+        dialogue_id: str,
+        iteration: int,
+        translator_payload: Any,
+        reviewer_payload: Any,
+        references: List[Dict[str, Any]],
+        status: str,
+    ) -> None:
+        if not self._store:
+            logger.debug(
+                "Cosmos translation store disabled; skipping iteration for %s/%s",
+                self._language,
+                dialogue_id,
+            )
+            return
+        document = self._build_document(
+            doc_type="translation_iteration",
+            dialogue_id=dialogue_id,
+            extra={
+                "iteration": iteration,
+                "translator_payload": translator_payload,
+                "reviewer_payload": reviewer_payload,
+                "referencias_indexadas": references,
+                "status": status,
+            },
+        )
+        await self._persist(document)
+
     async def upsert_dialogue_result(self, dialogue_id: str, result: Dict[str, Any]) -> None:
         if not self._store:
             return

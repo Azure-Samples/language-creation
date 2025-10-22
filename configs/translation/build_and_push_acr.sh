@@ -36,12 +36,22 @@ fi
 
 FULL_IMAGE="${REGISTRY_NAME}.azurecr.io/${IMAGE_NAME}:${IMAGE_TAG}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+BUILD_CONTEXT="${REPO_ROOT}/apps/translation"
+DOCKERFILE_PATH="${BUILD_CONTEXT}/Dockerfile"
+[[ -f "$DOCKERFILE_PATH" ]] || DOCKERFILE_PATH="${BUILD_CONTEXT}/DOCKERFILE"
+
+if [[ ! -f "$DOCKERFILE_PATH" ]]; then
+  echo "Expected Dockerfile not found in ${BUILD_CONTEXT}" >&2
+  exit 1
+fi
 
 echo "Building Docker image $FULL_IMAGE with target stage $BUILD_STAGE"
 docker build \
   --target "$BUILD_STAGE" \
   -t "$FULL_IMAGE" \
-  "$SCRIPT_DIR"
+  -f "$DOCKERFILE_PATH" \
+  "$BUILD_CONTEXT"
 
 echo "Pushing image $FULL_IMAGE to Azure Container Registry"
 docker push "$FULL_IMAGE"

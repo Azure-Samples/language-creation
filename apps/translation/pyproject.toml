@@ -14,17 +14,19 @@ dependencies = [
     "azure-core",
     "azure-identity",
     "azure-cognitiveservices-speech>=1.43.0,<2.0.0",
-    "azure-ai-inference",
+    "azure-ai-inference==1.0.0b9",
     "fastapi>=0.116.1,<0.117.0",
     "psutil>=7.0.0,<8.0.0",
     "uvicorn>=0.35.0,<0.36.0",
     "python-multipart>=0.0.20,<0.1.0",
     "joblib>=1.5.2",
     "mlflow-skinny>=3.5.0,<3.6.0",
+    "numpy>=1.26.0,<2.0.0",
+    "pandas>=2.2.0,<3.0.0",
 ]
 
 [project.urls]
-repository = "https://github.com/Azure-Samples/churn-prediction-model-aml"
+repository = "https://github.com/Azure-Samples/language-creation"
 
 [project.optional-dependencies]
 dev = [
