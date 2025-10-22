@@ -839,7 +839,7 @@ Formato de SAÍDA (JSON puro):
 }
 
 Critérios de decisão:
-• aprovado: Score acima de 75 **E** Nenhuma falha crítica, eventuais ajustes são refinamentos menores, empréstimos lexicais são toleráveis quando há ausência de léxico nas referências ou não é possível formar a palavra a partir dos radicais.
+• aprovado: Score acima de 70 **E** Nenhuma falha crítica, eventuais ajustes são refinamentos menores, empréstimos lexicais são toleráveis quando há ausência de léxico nas referências ou não é possível formar a palavra a partir dos radicais.
 • reexecutar: Falhas estruturais (ex.: literalidade excessiva, fontes inexistentes, morfologia sem respaldo, ampla ausência de cobertura semântica).
 
 **EXEMPLOS DE TRADUÇÃO**

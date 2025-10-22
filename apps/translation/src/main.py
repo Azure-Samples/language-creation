@@ -26,21 +26,6 @@ from .translation import (
 )
 
 
-class TranslationPayload(BaseModel):
-    text: str = Field(..., min_length=1)
-    source_language: str = Field(..., min_length=2)
-    target_language: str = Field(..., min_length=2)
-
-    class Config:
-        schema_extra = {
-            "example": {
-                "text": "Hello, how are you?",
-                "source_language": "en",
-                "target_language": "mtr"  # ISO or custom code for indigenous language
-            }
-        }
-
-
 class TranslationResponse(BaseModel):
     translation: str
     model: str
@@ -63,6 +48,21 @@ class SynthetizeResponse(BaseModel):
     voice: str
     audio_format: str
     ssml: str
+
+
+class TranslationPayload(BaseModel):
+    text: str = Field(..., min_length=1)
+    source_language: str = Field(..., min_length=2)
+    target_language: str = Field(..., min_length=2)
+
+    class Config:
+        schema_extra = {
+            "example": {
+                "text": "Hello, how are you?",
+                "source_language": "en",
+                "target_language": "mtr"  # ISO or custom code for indigenous language
+            }
+        }
 
 
 tags_metadata: list[dict] = [
@@ -157,34 +157,51 @@ async def health_check(request: Request) -> JSONResponse:
 @app.post("/translate", response_model=TranslationResponse, tags=["Translation"])
 async def translate_text(payload: TranslationPayload) -> TranslationResponse:
     """
-        Translate text between languages.
+    Translate text between languages.
 
-        This endpoint accepts text plus explicit source and target language codes. For indigenous
-        languages you can use ISO codes when available or project-specific codes (e.g. `mtr`).
+    This endpoint accepts text plus explicit source and target language codes. For indigenous
+    languages you can use ISO codes when available or project-specific codes (e.g. `mtr`).
 
-        Example
+    Example Request Payload:
 
-        ```json
-        {
-            "text": "Hello, how are you?",
-            "source_language": "en",
-            "target_language": "mtr"
-        }
-        ```
+    ```json
+    {
+        "text": "Oi, tudo bem?",
+        "source_language": "pt-br",
+        "target_language": "mtr"
+    }
+    ```
 
-        Important notes:
-        - `source_language` and `target_language` are used to form the prompt for the model.
-        - If translation fails, the endpoint returns 500 with details.
+    Example Response:
+    ```json
+    {
+        "translation": "Mibi, nukan?" (or similar),
+        "model": "finetuned-model-lqoynrwy",
+        "latency_ms": 1451.2878999812528
+    }
+    ```
+
+    Important notes:
+    - `source_language` and `target_language` must be one of: `pt-br` (**Portuguese**), `mtr` (**Matses**), `mtq` (**Matis**).
+    - These codes are used to form the prompt for the model.
+    - If translation fails, the endpoint returns 500 with details.
     """
     try:
         agent = get_translation_agent()
     except Exception as exc:  # pragma: no cover - defensive path
         _handle_dependency_error(exc)
+    # Validate that the provided languages are among the allowed literals
+    allowed_languages = {"pt-br", "mtr", "mtq"}
+    if payload.source_language not in allowed_languages:
+        raise HTTPException(status_code=400, detail=f"Unsupported source_language: {payload.source_language}")
+    if payload.target_language not in allowed_languages:
+        raise HTTPException(status_code=400, detail=f"Unsupported target_language: {payload.target_language}")
+
     result = agent.translate(
         TranslationInput(
             text=payload.text,
-            source_language=payload.source_language,
-            target_language=payload.target_language,
+            source_language=payload.source_language,  # type: ignore
+            target_language=payload.target_language,  # type: ignore
         )
     )
     return TranslationResponse(
@@ -233,9 +250,6 @@ async def transcribe_audio(
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Uploaded audio stream is empty.")
 
-    # The transcription service returns text in the model's configured output language.
-    # If you want translation of the transcription into a target language, call the /translate endpoint
-    # with source_language set to the detected language (if the model returns it) or the language code.
     try:
         result = service.transcribe(audio_bytes, content_type=audio_file.content_type)
     except Exception as exc:  # pragma: no cover - propagate model errors

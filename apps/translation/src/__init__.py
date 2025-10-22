@@ -1,6 +1,6 @@
 __app__ = "Language Creation - Translation App"
 __author__ = "AI Apps GBB Team"
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 import os
 import logging

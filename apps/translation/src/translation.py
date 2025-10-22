@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import os
 import time
+from typing import Literal
+from string import Template
 from dataclasses import dataclass
+from pydantic import BaseModel
 
 from azure.ai.inference import ChatCompletionsClient
 from azure.ai.inference.models import SystemMessage, UserMessage
@@ -13,6 +16,7 @@ from azure.core.exceptions import HttpResponseError
 from azure.identity import DefaultAzureCredential
 
 from src import logger
+from src.prompts import BASE_PROMPT, PROMPT_MATSES, PROMPT_MATIS
 
 
 def _to_int(value: str | None, default: int) -> int:
@@ -29,13 +33,12 @@ def _to_float(value: str | None, default: float) -> float:
 		return default
 
 
-@dataclass(frozen=True)
-class TranslationInput:
+class TranslationInput(BaseModel):
 	"""Value object representing the translation request."""
 
 	text: str
-	source_language: str
-	target_language: str
+	source_language: Literal['pt-br', 'mtr', 'mtq']
+	target_language: Literal['pt-br', 'mtr', 'mtq']
 
 
 @dataclass(frozen=True)
@@ -52,13 +55,13 @@ class AzureInferenceTranslationConfig:
 	"""Settings required to call Azure AI Inference chat completions."""
 
 	endpoint: str
-	deployment: str
-	system_prompt: str
+	system_prompt: Template
 	max_tokens: int
 	temperature: float
 	top_p: float
 	presence_penalty: float
 	frequency_penalty: float
+	deployment: str | None = None
 
 	@classmethod
 	def from_env(cls) -> "AzureInferenceTranslationConfig":
@@ -67,11 +70,7 @@ class AzureInferenceTranslationConfig:
 		)
 		deployment = os.getenv("AZURE_INFERENCE_TRANSLATION_DEPLOYMENT") or os.getenv(
 			"AZURE_INFERENCE_SDK_DEPLOYMENT",
-			"Llama-4-Maverick-17B-128E-Instruct-FP8",
-		)
-		system_prompt = os.getenv(
-			"AZURE_INFERENCE_TRANSLATION_SYSTEM_PROMPT",
-			"You are a professional translator. Translate text between the provided language pair.",
+			None,
 		)
 		max_tokens = _to_int(os.getenv("AZURE_INFERENCE_TRANSLATION_MAX_TOKENS"), 1024)
 		temperature = _to_float(os.getenv("AZURE_INFERENCE_TRANSLATION_TEMPERATURE"), 0.3)
@@ -86,12 +85,10 @@ class AzureInferenceTranslationConfig:
 		)
 		if not endpoint:
 			raise ValueError("Azure AI Inference endpoint not configured.")
-		if not deployment:
-			raise ValueError("Azure AI Inference deployment name not configured.")
 		return cls(
 			endpoint=endpoint,
-			deployment=deployment,
-			system_prompt=system_prompt,
+			deployment=deployment or 'not defined',
+			system_prompt=BASE_PROMPT,
 			max_tokens=max_tokens,
 			temperature=temperature,
 			top_p=top_p,
@@ -119,24 +116,24 @@ class AzureInferenceTranslationAgent:
 		if not payload.text or not payload.text.strip():
 			raise ValueError("Translation text cannot be empty.")
 
+		system_prompt = self._config.system_prompt.substitute(language=payload.target_language)
+		if payload.target_language.lower() == "matses":
+			system_prompt += PROMPT_MATSES
+		else:
+			system_prompt += PROMPT_MATIS
+
 		user_prompt = (
 			f"Translate the following text from {payload.source_language} "
 			f"into {payload.target_language}.\n\n{payload.text.strip()}"
 		)
 		messages = [
-			SystemMessage(content=self._config.system_prompt),
+			SystemMessage(content=system_prompt),
 			UserMessage(content=user_prompt),
 		]
-
-		logger.debug(
-			"Requesting translation via Azure AI Inference deployment '%s'",
-			self._config.deployment,
-		)
 		start = time.perf_counter()
 		try:
 			response = self._client.complete(
 				messages=messages,
-				model=self._config.deployment,
 				max_tokens=self._config.max_tokens,
 				temperature=self._config.temperature,
 				top_p=self._config.top_p,
@@ -178,18 +175,12 @@ class AzureInferenceTranslationAgent:
 			content = getattr(message, "content", None)
 			if not content:
 				continue
-			text_fragments: list[str] = []
-			for item in content:
-				text_value = getattr(item, "text", None)
-				if text_value:
-					text_fragments.append(str(text_value))
-			if text_fragments:
-				return "".join(text_fragments).strip()
+			return content
 		return ""
 
 	@property
 	def model_name(self) -> str:
-		return self._config.deployment
+		return self._config.deployment or "unknown"
 
 
 __all__ = [

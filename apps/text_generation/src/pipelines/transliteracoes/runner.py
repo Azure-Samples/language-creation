@@ -7,11 +7,10 @@ DB, and stores the accepted outputs alongside the evaluation payloads.
 
 from __future__ import annotations
 
-import asyncio
-import json
-import logging
 import os
 import re
+import asyncio
+import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -66,12 +65,14 @@ DEFAULT_LANGUAGE_DICTIONARY = ""
 
 
 def _sanitize_dialogue_id(dialogue: Dict[str, Any]) -> str:
+    """Normaliza o identificador do diálogo, garantindo nomes consistentes que afetam a rastreabilidade dos resultados persistidos."""
     raw = str(dialogue.get("id") or dialogue.get("dialogue_id") or "dlg")
     token = re.sub(r"[^0-9a-zA-Z_.-]+", "_", raw)
     return token or "dlg"
 
 
 def _extract_json_block(text: str) -> Any:
+    """Extrai o primeiro bloco JSON da resposta do agente para manter o formato estruturado que alimenta as etapas seguintes."""
     payload = (text or "").strip()
     if not payload:
         raise ValueError("Resposta vazia")
@@ -83,6 +84,7 @@ def _extract_json_block(text: str) -> Any:
 
 
 def _unique_terms(tokens: Sequence[str], max_terms: int) -> List[str]:
+    """Remove duplicados e stop words para formar um conjunto enxuto de termos que direcionam a busca de referências."""
     seen: set[str] = set()
     collected: List[str] = []
     for token in tokens:
@@ -96,6 +98,7 @@ def _unique_terms(tokens: Sequence[str], max_terms: int) -> List[str]:
 
 
 def _extract_query_terms(portuguese_text: str, max_terms: int = 8) -> List[str]:
+    """Tokeniza o texto em português e retorna termos candidatos que impactam diretamente a qualidade das consultas ao Azure AI Search."""
     tokens = re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ]{4,}", (portuguese_text or "").lower())
     return _unique_terms(tokens, max_terms)
 
@@ -108,6 +111,7 @@ async def _resolve_references(
     keyed: Optional[set[Tuple[Any, Any]]] = None,
     index: int = 0,
 ) -> List[Dict[str, Any]]:
+    """Executa buscas assíncronas com retentativas estratégicas para reunir referências que enriquecem a avaliação e tradução final."""
     current = collected or []
     keys = keyed or set()
     if index >= len(queries) or len(current) >= limit:
@@ -131,6 +135,7 @@ async def _merge_references(
     query_index: int,
     result_index: int,
 ) -> List[Dict[str, Any]]:
+    """Aplica deduplicação incremental das referências recuperadas, assegurando que apenas fontes relevantes alimentem o workflow."""
     if result_index >= len(results) or len(current) >= limit:
         return await _resolve_references(tool, queries, limit, current, keys, query_index + 1)
     doc = results[result_index] or {}
@@ -151,7 +156,7 @@ async def _merge_references(
 
 
 class FoundryChatAgent:
-    """Agent wrapper built on Azure AI Foundry Agents (azure-ai-projects)."""
+    """Encapsula agentes do Azure AI Foundry, coordenando prompts e execuções que moldam traduções e revisões."""
 
     def __init__(
         self,
@@ -159,18 +164,35 @@ class FoundryChatAgent:
         model: str,
         system_prompt: str,
         name: str,
+        *,
+        poll_interval: float = 2.0,
     ) -> None:
+        """Configura o agente com cliente, modelo e prompt, definindo a estratégia que cada etapa usará ao gerar respostas."""
         self._client = client
         self._model = model
         self._system_prompt = system_prompt
         self._name = name
         self._agent_id: Optional[str] = None
+        self._poll_interval = max(poll_interval, 0.5)
 
-    async def generate(self, payload: Dict[str, Any]) -> Any:
+    async def generate(
+        self,
+        payload: Dict[str, Any],
+        *,
+        dialogue_id: str,
+        repository: Optional[CosmosTranslationRepository] = None,
+    ) -> Any:
+        """Executa o agente com o payload informado, registrando cada interação no repositório enquanto influencia o fluxo da tradução."""
         agent_id = await self._ensure_agent()
-        return await asyncio.to_thread(self._run_agent, agent_id, payload)
+        return await self._run_agent(
+            agent_id=agent_id,
+            payload=payload,
+            dialogue_id=dialogue_id,
+            repository=repository,
+        )
 
     async def close(self) -> None:
+        """Encerra o agente remoto para evitar resíduos de estado que poderiam afetar execuções posteriores."""
         if not self._agent_id:
             return
         agent_id = self._agent_id
@@ -178,10 +200,12 @@ class FoundryChatAgent:
         await asyncio.to_thread(self._client.agents.delete_agent, agent_id)
 
     async def _ensure_agent(self) -> str:
+        """Garante que um agente esteja provisionado reutilizando instâncias quando possível, reduzindo latência nas respostas."""
         if self._agent_id:
             return self._agent_id
 
         def _create() -> str:
+            """Cria um novo agente remoto quando nenhum está disponível, influenciando a configuração utilizada nas próximas execuções."""
             agent = self._client.agents.create_agent(
                 model=self._model,
                 name=f"{self._name}-agent",
@@ -193,24 +217,89 @@ class FoundryChatAgent:
         self._agent_id = await asyncio.to_thread(_create)
         return self._agent_id
 
-    def _run_agent(self, agent_id: str, payload: Dict[str, Any]) -> Any:
-        thread = self._client.agents.threads.create()
+    async def _run_agent(
+        self,
+        *,
+        agent_id: str,
+        payload: Dict[str, Any],
+        dialogue_id: str,
+        repository: Optional[CosmosTranslationRepository],
+    ) -> Any:
+        """Executa o agente, acompanhando cada mensagem e persistindo interações conforme surgem."""
+
+        thread = await asyncio.to_thread(self._client.agents.threads.create)
+        message_cache: set[str] = set()
+        logged_user_message = False
+
         try:
-            self._client.agents.messages.create(
+            user_content = json.dumps(payload, ensure_ascii=False)
+            user_message = await asyncio.to_thread(
+                self._client.agents.messages.create,
                 thread_id=thread.id,
                 role="user",
-                content=json.dumps(payload, ensure_ascii=False),
+                content=user_content,
             )
-            run = self._client.agents.runs.create_and_process(
+            user_message_id = getattr(user_message, "id", None)
+            if user_message_id:
+                message_cache.add(user_message_id)
+            if repository and not logged_user_message:
+                await repository.append_agent_message(
+                    dialogue_id=dialogue_id,
+                    agent_name=self._name,
+                    role="user",
+                    payload=payload,
+                )
+                logged_user_message = True
+
+            run = await asyncio.to_thread(
+                self._client.agents.runs.create,
                 thread_id=thread.id,
                 agent_id=agent_id,
             )
-            if run.status == "failed":
+
+            latest_assistant_text = ""
+            status = getattr(run, "status", "")
+
+            while True:
+                latest_assistant_text = (
+                    await self._capture_new_messages(
+                        thread_id=thread.id,
+                        message_cache=message_cache,
+                        repository=repository,
+                        dialogue_id=dialogue_id,
+                    )
+                ) or latest_assistant_text
+
+                status = getattr(run, "status", "")
+                if status not in {"queued", "in_progress"}:
+                    break
+
+                await asyncio.sleep(self._poll_interval)
+                run = await asyncio.to_thread(
+                    self._client.agents.runs.get,
+                    thread_id=thread.id,
+                    run_id=run.id,
+                )
+
+            if status == "failed":
                 error = getattr(run, "last_error", None)
                 raise RuntimeError(f"Execução do agente falhou: {error}")
 
-            messages = list(self._client.agents.messages.list(thread_id=thread.id))
-            assistant_text = self._extract_assistant_text(messages)
+            latest_assistant_text = (
+                await self._capture_new_messages(
+                    thread_id=thread.id,
+                    message_cache=message_cache,
+                    repository=repository,
+                    dialogue_id=dialogue_id,
+                )
+            ) or latest_assistant_text
+
+            messages = await asyncio.to_thread(
+                lambda: list(self._client.agents.messages.list(thread_id=thread.id))
+            )
+            assistant_text = self._extract_assistant_text(messages) or latest_assistant_text
+            if not assistant_text:
+                raise RuntimeError("Resposta do agente vazia")
             try:
                 return _extract_json_block(assistant_text)
             except ValueError as exc:
@@ -224,8 +313,80 @@ class FoundryChatAgent:
                 except Exception:  # pragma: no cover - best-effort cleanup
                     LOGGER.debug("Falha ao remover thread %s", thread.id)
 
+    async def _capture_new_messages(
+        self,
+        *,
+        thread_id: str,
+        message_cache: set[str],
+        repository: Optional[CosmosTranslationRepository],
+        dialogue_id: str,
+    ) -> Optional[str]:
+        """Varre mensagens inéditas do thread, registrando cada interação para acompanhar o progresso do agente."""
+
+        def _list_messages() -> List[Any]:
+            return list(self._client.agents.messages.list(thread_id=thread_id))
+
+        messages = await asyncio.to_thread(_list_messages)
+        latest_assistant_text: Optional[str] = None
+
+        for message in messages:
+            message_id = getattr(message, "id", None)
+            if not message_id or message_id in message_cache:
+                continue
+            message_cache.add(message_id)
+            role = getattr(message, "role", "") or "unknown"
+
+            payload = self._serialize_message_payload(message, role)
+            if repository and role != "system":
+                try:
+                    await repository.append_agent_message(
+                        dialogue_id=dialogue_id,
+                        agent_name=self._name,
+                        role=role,
+                        payload=payload,
+                    )
+                except Exception as exc:  # pragma: no cover - persistence best effort
+                    LOGGER.warning(
+                        "[%s] falha ao registrar mensagem role=%s: %s",
+                        self._name,
+                        role,
+                        exc,
+                    )
+
+            if role == "assistant" and isinstance(payload, str) and payload.strip():
+                latest_assistant_text = payload
+
+        return latest_assistant_text
+
+    def _serialize_message_payload(self, message: Any, role: str) -> Any:
+        """Converte o conteúdo da mensagem em estrutura serializável para armazenamento incremental."""
+
+        if role == "assistant":
+            return self._extract_assistant_text([message])
+
+        content = getattr(message, "content", None)
+        if isinstance(content, str):
+            return content
+        if isinstance(content, list):
+            serialized: List[Any] = []
+            for part in content:
+                if hasattr(part, "model_dump"):
+                    serialized.append(part.model_dump())  # type: ignore[attr-defined]
+                elif isinstance(part, dict):
+                    serialized.append(part)
+                else:
+                    serialized.append(str(part))
+            return serialized
+        if hasattr(message, "model_dump"):
+            try:
+                return message.model_dump()  # type: ignore[attr-defined]
+            except Exception:
+                return str(message)
+        return str(content)
+
     @staticmethod
     def _extract_assistant_text(messages: Sequence[Any]) -> str:
+        """Varre as mensagens do thread para recuperar o texto do assistente que influencia a qualidade da transliteração final."""
         for message in messages:
             if getattr(message, "role", "") != "assistant":
                 continue
@@ -254,17 +415,19 @@ class FoundryChatAgent:
 
 
 class WorkflowState(ABC):
-    """Abstract base for the translation workflow states."""
+    """Define a interface dos estados da máquina, orientando como cada etapa contribui para a transliteração final."""
 
     name: str
 
     @abstractmethod
     async def run(self, context: "TranslationWorkflow") -> Optional["WorkflowState"]:
+        """Executa a lógica do estado, decidindo o próximo passo e impactando o resultado global ao aprovar ou reprovar iterações."""
         raise NotImplementedError
 
 
 @dataclass
 class TranslationWorkflow:
+    """Coordena traduções, revisões e referências, controlando o ciclo que culmina na transliteração aceita ou rejeitada."""
     idioma: str
     dialogue: Dict[str, Any]
     translator: FoundryChatAgent
@@ -280,6 +443,7 @@ class TranslationWorkflow:
     forced_accept: bool = False
 
     async def run(self) -> Dict[str, Any]:
+        """Percorre os estados até convergir, produzindo o pacote final que representa o resultado para o diálogo atual."""
         await self._transition(TranslatingState())
         return {
             "dialogo": self.dialogue,
@@ -293,6 +457,7 @@ class TranslationWorkflow:
         }
 
     async def _transition(self, state: Optional[WorkflowState]) -> None:
+        """Avança para o próximo estado, garantindo que cada decisão seja aplicada na ordem correta para não distorcer o resultado."""
         if state is None:
             return
         LOGGER.debug("dialogo=%s estado=%s", _sanitize_dialogue_id(self.dialogue), state.name)
@@ -300,6 +465,7 @@ class TranslationWorkflow:
         await self._transition(next_state)
 
     async def collect_references(self) -> List[Dict[str, Any]]:
+        """Gera consultas baseadas no diálogo e agrega documentos que enriquecem a avaliação das respostas geradas."""
         fala = self.dialogue.get("fala") or self.dialogue.get("portugues") or ""
         if not fala:
             return []
@@ -308,6 +474,7 @@ class TranslationWorkflow:
         return await _resolve_references(self.search_tool, queries, 15)
 
     def _build_queries(self, terms: List[str]) -> List[str]:
+        """Monta consultas progressivas, equilibrando contexto e especificidade para melhorar a relevância das referências retornadas."""
         payload: List[str] = []
         if terms:
             payload.append(" ".join(terms[:5]))
@@ -316,6 +483,7 @@ class TranslationWorkflow:
         return payload
 
     def build_translator_payload(self) -> Dict[str, Any]:
+        """Estrutura a requisição ao agente tradutor, definindo os elementos que guiarão a primeira resposta do fluxo."""
         return {
             "json_array": True,
             "dialogo": self.dialogue,
@@ -324,6 +492,7 @@ class TranslationWorkflow:
         }
 
     def build_reviewer_payload(self) -> Dict[str, Any]:
+        """Prepara o material para o agente revisor, controlando os critérios que podem aprovar ou reprovar a transliteração."""
         return {
             "transliteracao": self.translator_payload,
             "referencias_indexadas": self.references,
@@ -332,13 +501,16 @@ class TranslationWorkflow:
 
     @property
     def dialogue_id(self) -> str:
+        """Retorna o identificador saneado do diálogo, usado como chave para registros que refletem o resultado final."""
         return _sanitize_dialogue_id(self.dialogue)
 
 
 class TranslatingState(WorkflowState):
+    """Estado que solicita nova transliteração, determinando insumos iniciais que afetam todas as iterações subsequentes."""
     name = "traduzindo"
 
     async def run(self, context: TranslationWorkflow) -> Optional[WorkflowState]:
+        """Coleta referências, dispara o agente tradutor e encaminha o fluxo para validação, influenciando o conteúdo proposto."""
         context.iteration += 1
         context.references = await context.collect_references()
         LOGGER.info(
@@ -347,15 +519,25 @@ class TranslatingState(WorkflowState):
             context.iteration,
             len(context.references),
         )
-        context.translator_payload = await context.translator.generate(context.build_translator_payload())
+        context.translator_payload = await context.translator.generate(
+            context.build_translator_payload(),
+            dialogue_id=context.dialogue_id,
+            repository=context.repository,
+        )
         return TranslatedState()
 
 
 class TranslatedState(WorkflowState):
+    """Estado que avalia o texto traduzido, decidindo se deve ser aceito ou iterado novamente."""
     name = "traduzido"
 
     async def run(self, context: TranslationWorkflow) -> Optional[WorkflowState]:
-        context.reviewer_payload = await context.reviewer.generate(context.build_reviewer_payload())
+        """Aciona o revisor e persiste a iteração, impactando diretamente a decisão de aprovação ou rejeição."""
+        context.reviewer_payload = await context.reviewer.generate(
+            context.build_reviewer_payload(),
+            dialogue_id=context.dialogue_id,
+            repository=context.repository,
+        )
         status = str(context.reviewer_payload.get("acao_recomendada", "")).lower()
         await context.repository.append_iteration(
             dialogue_id=context.dialogue_id,
@@ -373,9 +555,11 @@ class TranslatedState(WorkflowState):
 
 
 class RejectedState(WorkflowState):
+    """Estado responsável por decidir retentativas, controlando limites para evitar resultados incompletos."""
     name = "rejeitado"
 
     async def run(self, context: TranslationWorkflow) -> Optional[WorkflowState]:
+        """Opta por nova tentativa ou aceitação forçada, influenciando o equilíbrio entre qualidade e progresso."""
         if context.iteration >= context.max_iterations:
             LOGGER.warning(
                 "dialogo=%s excedeu tentativas=%d; aceitando com ressalva",
@@ -394,9 +578,11 @@ class RejectedState(WorkflowState):
 
 
 class AcceptedState(WorkflowState):
+    """Estado terminal que consolida o resultado aprovado e o torna disponível para uso downstream."""
     name = "aceito"
 
     async def run(self, context: TranslationWorkflow) -> Optional[WorkflowState]:
+        """Persiste o diálogo aceito, registrando indicadores que afetarão análises e reutilização futura."""
         payload = {
             "dialogo": context.dialogue,
             "idioma": context.idioma,
@@ -411,6 +597,7 @@ class AcceptedState(WorkflowState):
 
 
 def _translator_prompt(idioma: str) -> str:
+    """Monta o prompt do agente tradutor, determinando a forma como ele construirá propostas que impactam o resultado inicial."""
     base_prompt = render_prompt(BASE_PROMPT_TEMPLATE, base=str(SRC), idioma=idioma)
     return render_prompt(
         TRANSLATOR_AGENT_PROMPT_TEMPLATE,
@@ -421,6 +608,7 @@ def _translator_prompt(idioma: str) -> str:
 
 
 def _reviewer_prompt(idioma: str) -> str:
+    """Cria o prompt do agente revisor, alinhando os critérios que decidirão pela aprovação ou rejeição das propostas."""
     return render_prompt(
         REVIEWER_AGENT_PROMPT_TEMPLATE,
         idioma=idioma,
@@ -429,6 +617,7 @@ def _reviewer_prompt(idioma: str) -> str:
 
 
 def _resolve_model(env_keys: Sequence[str], fallback: str) -> str:
+    """Seleciona o modelo com base nas variáveis de ambiente, garantindo que a escolha influencie o tom e a qualidade da resposta."""
     for key in env_keys:
         value = os.getenv(key)
         if value:
@@ -440,6 +629,7 @@ async def _build_client(
     settings: AppSettings,
     idioma: str,
 ) -> Tuple[AIProjectClient, FoundryChatAgent, FoundryChatAgent, DefaultAzureCredential]:
+    """Instancia clientes e agentes com base nas configurações, definindo ferramentas que moldam toda a execução do pipeline."""
     endpoint = (
         os.getenv("AZURE_AI_FOUNDRY_PROJECT_ENDPOINT")
         or settings.foundry.services_endpoint
@@ -486,6 +676,7 @@ async def _build_client(
 
 
 async def run_pipeline(idioma: str, settings: Optional[AppSettings] = None) -> List[Dict[str, Any]]:
+    """Executa o pipeline completo para um idioma, produzindo transliterações registradas que alimentam o produto final."""
     cfg = settings or load_settings()
     dialogues = _load_dialogues()
     if not dialogues:
@@ -540,6 +731,7 @@ async def run_pipeline(idioma: str, settings: Optional[AppSettings] = None) -> L
 
 
 def _persist_outputs(results: List[Dict[str, Any]]) -> None:
+    """Grava os resultados em disco, fixando os artefatos que serão consumidos por etapas posteriores."""
     bundle_path = OUTPUT_DIR / "transliterations_all.json"
     with open(bundle_path, "w", encoding="utf-8") as handle:
         json.dump(results, handle, ensure_ascii=False, indent=2)
@@ -552,6 +744,7 @@ def _persist_outputs(results: List[Dict[str, Any]]) -> None:
 
 
 def _load_dialogues() -> List[Dict[str, Any]]:
+    """Carrega os diálogos fonte, determinando quais conversas serão convertidas e afetando a cobertura do resultado."""
     if not DIALOGUES_PATH.exists():
         LOGGER.error("Arquivo de diálogos não encontrado: %s", DIALOGUES_PATH)
         return []
@@ -564,6 +757,7 @@ def _load_dialogues() -> List[Dict[str, Any]]:
 
 
 async def main(idioma: str = "matis") -> None:  # pragma: no cover
+    """Ponto de entrada para execução manual, permitindo avaliar o impacto do pipeline sobre um idioma específico."""
     await run_pipeline(idioma)
 
 
