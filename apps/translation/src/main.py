@@ -40,10 +40,11 @@ class TranscriptionResponse(BaseModel):
 
 
 class SynthetizePayload(BaseModel):
-    text: str = Field(..., min_length=1)
+    text: str | None = Field(None, min_length=1)
     voice: str | None = None
     style: str | None = None
     role: str | None = None
+    language: str | None = Field(None, min_length=2)
 
 
 class SynthetizeResponse(BaseModel):
@@ -315,10 +316,11 @@ async def synthetize_text(
     Generate audio (SSML) from text using Azure Speech.
 
     Payload fields:
-    - `text` (required): text to synthesise
+    - `text` (required unless `language` has a predefined override): text to synthesise
     - `voice` (optional): voice identifier, e.g. `en-US-JennyNeural`
     - `style` (optional): speaking style, depends on the voice (e.g. `cheerful`)
     - `role` (optional): role metadata to further modify prosody where supported
+    - `language` (optional): language code (`pt-br`, `mtr`, `mtq`) to align with project conventions
 
     The response contains base64 audio (`audio_base64`) along with the SSML used to produce it.
 
@@ -337,14 +339,35 @@ async def synthetize_text(
     except Exception as exc:  # pragma: no cover - defensive path
         _handle_dependency_error(exc)
 
-    if not payload.text or not payload.text.strip():
+    language_aliases = {
+        "mtr": "mtr",
+        "matses": "mtr",
+        "mtq": "mtq",
+        "matis": "mtq",
+        "pt": "pt-br",
+        "pt-br": "pt-br",
+        "portuguese": "pt-br",
+    }
+    normalised_language: str | None = None
+    if payload.language:
+        candidate = payload.language.strip().lower()
+        normalised_language = language_aliases.get(candidate)
+        if not normalised_language:
+            raise HTTPException(status_code=400, detail=f"Unsupported language: {payload.language}")
+
+    if normalised_language and normalised_language not in {"mtr", "mtq", "pt-br"}:
+        raise HTTPException(status_code=400, detail=f"Unsupported language: {payload.language}")
+
+    text_value = payload.text.strip() if payload.text else ""
+    if not text_value:
         raise HTTPException(status_code=400, detail="Synthetize text must be provided and non-empty.")
 
     parameters = SynthesisParameters(
-        text=payload.text,
+        text=text_value or None,
         voice=payload.voice,
         style=payload.style,
         role=payload.role,
+        language=normalised_language,
     )
     result = synthesizer.synthesize(parameters)
 

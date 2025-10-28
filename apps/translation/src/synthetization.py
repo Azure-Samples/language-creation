@@ -1,11 +1,14 @@
-"""Azure Speech Service helpers for SSML-based synthetisation."""
+"""Azure Speech Service helpers for SSML synthetisation with lexicon support."""
 
 from __future__ import annotations
 
 import base64
 import os
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Optional
+
+import importlib.resources as resources
 
 import azure.cognitiveservices.speech as speechsdk
 from azure.identity import DefaultAzureCredential
@@ -17,7 +20,64 @@ _FORMAT_MAP: dict[str, speechsdk.SpeechSynthesisOutputFormat] = {
 	"audio-24khz-48kbitrate-mono-mp3": speechsdk.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3,
 	"riff-16khz-16bit-mono-pcm": speechsdk.SpeechSynthesisOutputFormat.Riff16Khz16BitMonoPcm,
 	"audio-16khz-32kbitrate-mono-mp3": speechsdk.SpeechSynthesisOutputFormat.Audio16Khz32KBitRateMonoMp3,
+	"riff-24khz-16bit-mono-pcm": speechsdk.SpeechSynthesisOutputFormat.Riff24Khz16BitMonoPcm,
+	"riff-48khz-16bit-mono-pcm": speechsdk.SpeechSynthesisOutputFormat.Riff48Khz16BitMonoPcm,
 }
+
+_LANGUAGE_LEXICON_RESOURCES: dict[str, tuple[str, str]] = {
+	"mtr": ("src.resources.lexicon", "matses.pls"),
+	"matses": ("src.resources.lexicon", "matses.pls"),
+	"mtq": ("src.resources.lexicon", "matis.pls"),
+	"matis": ("src.resources.lexicon", "matis.pls"),
+}
+
+
+@lru_cache(maxsize=None)
+def _load_lexicon_resource(package: str, filename: str) -> Optional[str]:
+	try:
+		resource = resources.files(package).joinpath(filename)
+	except (FileNotFoundError, ModuleNotFoundError):
+		return None
+	try:
+		with resources.as_file(resource) as handle:
+			return str(handle)
+	except FileNotFoundError:
+		return None
+
+
+def _apply_language_lexicon(
+	speech_config: speechsdk.SpeechConfig,
+	language: Optional[str],
+) -> None:
+	if not language:
+		return
+	spec = _LANGUAGE_LEXICON_RESOURCES.get(language)
+	if not spec:
+		return
+	package, filename = spec
+	lexicon_path = _load_lexicon_resource(package, filename)
+	if not lexicon_path:
+		logger.warning("Lexicon resource missing for language %s", language)
+		return
+	property_id = getattr(
+		speechsdk.PropertyId,
+		"SpeechServiceConnection_PronunciationLexiconFiles",
+		None,
+	)
+	if property_id is None:
+		logger.warning(
+			"Azure Speech SDK does not expose lexicon property; skipping lexicon registration for %s",
+			language,
+		)
+		return
+	existing = speech_config.get_property(property_id)
+	paths = [path for path in (existing.split(";") if existing else []) if path]
+	if lexicon_path in paths:
+		logger.debug("Lexicon %s already registered", lexicon_path)
+		return
+	paths.append(lexicon_path)
+	speech_config.set_property(property_id, ";".join(paths))
+	logger.debug("Registered lexicon %s for language %s", lexicon_path, language)
 
 
 @dataclass(frozen=True)
@@ -34,7 +94,7 @@ class SynthesisConfig:
 		region = os.getenv("AZURE_SPEECH_REGION")
 		voice = os.getenv("AZURE_SPEECH_VOICE", "es-MX-DaliaNeural")
 		audio_format = os.getenv(
-			"AZURE_SPEECH_AUDIO_FORMAT", "audio-24khz-48kbitrate-mono-mp3"
+			"AZURE_SPEECH_AUDIO_FORMAT", "riff-24khz-16bit-mono-pcm"
 		)
 		key = os.getenv("AZURE_SPEECH_KEY")
 		if not region:
@@ -46,10 +106,11 @@ class SynthesisConfig:
 class SynthesisParameters:
 	"""Input settings for the synthetisation process."""
 
-	text: str
+	text: Optional[str] = None
 	voice: Optional[str] = None
 	style: Optional[str] = None
 	role: Optional[str] = None
+	language: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -83,7 +144,9 @@ class AzureSpeechSynthesizer:
 		return self._config.audio_format
 
 	def synthesize(self, parameters: SynthesisParameters) -> SynthesisResult:
-		if not parameters.text or not parameters.text.strip():
+		language = (parameters.language or "").strip().lower() or None
+		text = parameters.text.strip() if parameters.text else ""
+		if not text:
 			raise ValueError("No text provided for synthetisation.")
 
 		voice = parameters.voice or self._config.voice
@@ -104,12 +167,20 @@ class AzureSpeechSynthesizer:
 		speech_config.set_speech_synthesis_output_format(
 			_FORMAT_MAP.get(
 				self._config.audio_format,
-				speechsdk.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3,
+				speechsdk.SpeechSynthesisOutputFormat.Riff24Khz16BitMonoPcm,
 			)
 		)
+		_apply_language_lexicon(speech_config, language)
 
-		ssml = self._build_ssml(parameters.text.strip(), voice, parameters)
-		logger.debug("Synthesising speech with voice %s", voice)
+		ssml = self._build_ssml(text, voice, parameters)
+		if language:
+			logger.debug(
+				"Synthesising speech with voice %s using lexicon for %s",
+				voice,
+				language,
+			)
+		else:
+			logger.debug("Synthesising speech with voice %s", voice)
 
 		synthesizer = speechsdk.SpeechSynthesizer(
 			speech_config=speech_config,

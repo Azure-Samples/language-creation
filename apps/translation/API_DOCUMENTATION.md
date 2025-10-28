@@ -82,7 +82,7 @@ Response:
 {
   "audio_base64": "<base64-encoded-audio>",
   "voice": "en-US-JennyNeural",
-  "audio_format": "audio-24khz-48kbitrate-mono-mp3",
+  "audio_format": "riff-24khz-16bit-mono-pcm",
   "ssml": "<ssml-string>"
 }
 

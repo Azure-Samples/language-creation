@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pt-BR">
+  <s><phoneme alphabet="ipa" ph="min tsipi ef e">Min CPF</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="dadawata">dadawata</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="tsipi ef e numero">CPF numero</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="t&#x0283;uita">txuita</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="nukun tsipi ef e">Nukun CPF</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="tanawemen">tanawemen</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="&#x0268;nbi">&#x00EB;nbi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min m&#x0268;k&#x0268;n">Min &#x00EB;k&#x00EB;n</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="sukwanta">sukwanta</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min dinhero ted">Min dinheiro ted</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="nukun dinhero ted">Nukun dinheiro ted</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="m&#x0268;tan">m&#x00EB;tan</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="m&#x0268;da">m&#x00EB;da</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="beda pimen">b&#x00EB;da pimen</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="beda shanu">b&#x00EB;da shanu</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="beda mani">b&#x00EB;da mani</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="pimen">pimen</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="mani">mani</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="shanu">shanu</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="m&#x0268;ten">m&#x00EB;ten</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="pima">pima</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="dadawa">dadawa</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="w&#x0268;tsiwata">w&#x00EB;tsiwata</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="p&#x0268;w&#x0268;tsiwata">p&#x00EB;w&#x00EB;tsiwata</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="nukun w&#x0268;tsiwata">Nukun w&#x00EB;tsiwata</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="tsiawata">tsiawata</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="w&#x0268;tsi">w&#x00EB;tsi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="p&#x0268;w&#x0268;tsi">p&#x00EB;w&#x00EB;tsi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="w&#x0268;tsikwen">w&#x00EB;tsikwen</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="p&#x0268;w&#x0268;tsikwen">p&#x00EB;w&#x00EB;tsikwen</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="nukun w&#x0268;tsikwen">Nukun w&#x00EB;tsikwen</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="namata">namata</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="nukun namata">Nukun namata</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="m&#x0268;bi">m&#x00EB;bi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="b&#x0268;tsi">b&#x00EB;tsi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="naknennu">naknennu</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="m&#x0268;wi">m&#x00EB;wi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="iksamama">iksamama</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="nukun iksamama">Nukun iksamama</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ain">Ain</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="bama">Bama</phoneme></s>
+</speak>

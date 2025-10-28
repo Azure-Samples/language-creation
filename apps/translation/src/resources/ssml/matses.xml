@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pt-BR">
+  <s><phoneme alphabet="ipa" ph="min tsipi ef e dada ua">Min CPF dada ua</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="2sg.gen tsipi ef e homem vzr">2sg.gen CPF homem vzr</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun tsipi ef e tantienkio ikɨmbi">cun cpf tantienquio iquembi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun tsipi ef e tanti-e-nkio ikɨ-e-mbi">cun cpf tanti-e-nquio iqu-e-mbi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="1sg.gen tsipi ef e saber-npast-neg npast kop-np-1sg erg">1sg.gen CPF saber-npast-neg.npast cop-np-1sg.erg</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min mɨdante dektan tʃɨnkiakno">min mëdante dectan chënquiacno</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min mɨ-dan-te dektan tʃɨnki-jakno">min më-dan-te dectan chënqui-yacno</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="aidtedi min piukid ikuek">aidtedi min piucquid iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="aid weʃɨn min piukid paed-e-k">aid uëshën min piucquid paëd-e-c</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min konta iste bune">ada min conta iste bune?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="tʃata ikɨ min konta isnɨ ada">Chata iqui min conta isnu ada</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="bɨdambo ikɨ ikɨ">bëdambo ique ique</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="mimbi tʃi-aid bɨdambo ikuek">mimbi chi-a-id bëdambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min kartaw bɨdambo ikuek">min cartão bëdambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min seɲa bɨdambo ikuek">min senha bëdambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="gerente ligawanu tʃuinun">gerente ligauanu chuinun</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kain kainmbo tʃuinu">cain cainmbo chuinu</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min konta iksambo ikuek">min conta icsambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min seɲa iksamboʃo utsi na">min senha icsambosho utsi na</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min dokumento apidɨn tʃukawata">Min documento apiden chucauata</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min kartaw naknente bune">ada min cartão nacnente bune?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada gerente bɨd onkete bune">ada gerente bëd onquete bune?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="atende uate nainmɨdoʃ kaʃan bɨdambo ikɨ">atende uate nainmëdosh. Caixan bëdambo ique</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min piukid tetsi ikɨke ada iste bune">min piucquid tedtsi iqueque ada iste bune</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun kartaw iksambo ikuek">cun cartão icsambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun seɲa troca uate bunebi">cun senha troca uate bunebi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun dokumento apiden tʃukawate bunebi">cun documento apiden chucauate bunebi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun kartaw paedak">cun cartão paëdac</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ai">Ai</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="padi">Padi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="mibi ajuda-wanu ada bɨdambo ikpek">mibi ajudauanu ada bëdambo icpec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min kartaw desbloʃea-uate bune">ada min cartão desbloqueauate bune?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min seɲa manni-ante bunek">ada min senha manniante bunec?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min dokumento apiden tʃukawate bune">ada min documento apiden chucauate bune?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min kartaw toten kaiden usun">min cartão toten caiden usun</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="naknɨnnu kain kaimbo">nacnennu cain caimbo</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ai naknɨnombi nebi bɨdambo ikuek">ai nacnenombi, nëbi bëdambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun kartaw iksambo ikuek">cun cartão icsambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun seɲa troca uate bunebi">cun senha troca uate bunebi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun dokumento apiden tʃukawate bunebi">cun documento apiden chucauate bunebi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun kartaw paedak">cun cartão paëdac</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ai">Ai</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="padi">Padi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="mibi ajuda-wanu ada bɨdambo ikpek">mibi ajudauanu ada bëdambo icpec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min kartaw desbloʃea-uate bune">ada min cartão desbloqueauate bune?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min seɲa manni-ante bunek">ada min senha manniante bunec?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min dokumento apiden tʃukawate bune">ada min documento apiden chucauate bune?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min kartaw toten kaiden usun">min cartão toten caiden usun</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="naknɨnnu kain kaimbo">nacnennu cain caimbo</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ai naknɨnombi nebi bɨdambo ikuek">ai nacnenombi, nëbi bëdambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min konta iste bune">ada min conta iste bune?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="tʃata ikɨ min konta isnɨ ada bɨdambo ikɨke">chatadqui min conta isnu ada bëdambobi iqueque</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="mimbi tʃiaid bɨdambo ikuek">mimbi chiaid bëdambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min kartaw bɨdambo ikuek">min cartão bëdambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min seɲa bɨdambo ikuek">min senha bëdambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="gerente ligawa-nu tʃuinun">gerente liga auanu chuinun</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kain kainmbo tʃuinu">cain cainmbo chuinu</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min konta iksambo ikuek">min conta icsambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min seɲa iksamboʃo utsi na">min senha icsambosho utsi na</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min dokumento apidɨn tʃukawata">min documento apiden chucauata</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min kartaw naknente bune">ada min cartão nacnente bune?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada gerente bɨd onkete bune">ada gerente bëd onquete bune?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="atende uate nainmɨdoʃ kaʃan bɨdambo ikɨ">atende uate nainmëdosh. Caixan bëdambo ique</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min piukid tedtsi ikɨke ada iste bune">min piucquid tedtsi iqueque ada iste bune</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun kartaw iksambo ikuek">cun cartão isambo iquec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun seɲa troca aute bunebi">cun senha troca aute bunebi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun dokumento apiden tʃukaute bunebi">cun documento apiden chucaute bunebi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="kun kartaw paedak">cun cartão paëdac</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ai">Ai</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="padi">Padi</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="mibi ajuda auanu ada bɨdambo ikpek">mibi ajuda auanu ada bëdambo icpec</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min kartaw desbloʃeate bune">ada min cartão desbloquate bune?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min seɲa manni-ante bunek">ada min senha manniante bunec?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ada min dokumento apiden tʃukawate bune">ada min documento apiden chucauate bune?</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="min kartaw toten kaidem usun">min cartão toten caidem usun</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="naknɨnnu kain kaimbo">nacnennu cain caimbo</phoneme></s>
+  <s><phoneme alphabet="ipa" ph="ai naknɨnombi nebi bɨdambo ikuek">ai nacnenombi nebi bëdambo iquec</phoneme></s>
+</speak>
