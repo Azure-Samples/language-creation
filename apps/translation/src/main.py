@@ -7,7 +7,7 @@ import time
 from functools import lru_cache
 
 import psutil
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
@@ -18,7 +18,7 @@ from .synthetization import (
     SynthesisConfig,
     SynthesisParameters,
 )
-from .transcription import AMLModelLocator, MLFlowTranscriptionService
+from .transcription import MLFlowTranscriptionService, load_transcription_locators
 from .translation import (
     AzureInferenceTranslationAgent,
     AzureInferenceTranslationConfig,
@@ -34,6 +34,8 @@ class TranslationResponse(BaseModel):
 
 class TranscriptionResponse(BaseModel):
     text: str
+    model: str
+    latency_ms: float
 
 
 class SynthetizePayload(BaseModel):
@@ -72,7 +74,7 @@ tags_metadata: list[dict] = [
     },
     {
         "name": "Transcription",
-        "description": "Endpoints for speech-to-text transcription using MLflow models hosted in Azure ML.",
+        "description": "Endpoints for speech-to-text transcription calling an Azure ML managed online endpoint.",
     },
     {
         "name": "Synthetization",
@@ -89,7 +91,7 @@ description: str = """
 Language creation backend exposing three capabilities:
 
 * Translation powered by Azure AI Inference chat completions.
-* Transcription powered by an MLflow model hosted in Azure Machine Learning.
+* Transcription powered by an Azure ML managed online endpoint.
 * Text-to-speech synthetisation powered by Azure AI Speech with SSML.
 """
 
@@ -117,10 +119,8 @@ def get_translation_agent() -> AzureInferenceTranslationAgent:
 
 @lru_cache
 def get_transcription_service() -> MLFlowTranscriptionService:
-    locator = AMLModelLocator.from_env()
-    service = MLFlowTranscriptionService(locator=locator)
-    service.ensure_ready()
-    return service
+    locators, default_locator = load_transcription_locators()
+    return MLFlowTranscriptionService(locators=locators, default_locator=default_locator)
 
 
 @lru_cache
@@ -214,26 +214,49 @@ async def translate_text(payload: TranslationPayload) -> TranslationResponse:
 @app.post("/transcribe", response_model=TranscriptionResponse, tags=["Transcription"])
 async def transcribe_audio(
     audio_file: UploadFile = File(...),
+    input_language: str = Form(..., min_length=2),
+    output_language: str = Form(..., min_length=2),
 ) -> TranscriptionResponse:
     """
     Transcribe an audio file to text.
 
-    Accepts multipart form uploads with a single file field named `audio_file`.
-    Supported content types: audio/wav, audio/x-wav, audio/mpeg, audio/ogg, audio/webm, audio/opus.
+    Accepts multipart form uploads containing:
+    - `audio_file`: binary audio payload
+    - `input_language`: language code for the speech in the audio (e.g. `mtr`, `mtq`)
+    - `output_language`: target language for the transcription text (e.g. `pt-br`)
 
-    The returned transcription is produced by the deployed MLflow model and will be in
-    the language the model was trained for. To translate the transcription, call `/translate`.
+    Supported content types: `audio/wav`, `audio/x-wav`, `audio/mpeg`, `audio/ogg`, `audio/webm`, `audio/opus`.
+
+    The returned transcription is produced by the managed Azure ML endpoint that matches the
+    provided language pair. To translate the transcription to other languages, call `/translate`.
 
     Example usage (curl):
 
     ```bash
-    curl -X POST "https://<host>/transcribe" -F "audio_file=@sample.wav;type=audio/wav"
+    curl -X POST "https://<host>/transcribe" \
+        -F "audio_file=@sample.wav;type=audio/wav" \
+        -F "input_language=mtr" \
+        -F "output_language=pt-br"
+    ```
+
+    Example response:
+    ```json
+    {
+        "text": "Min cadastro weskin naknenamapa bedawakin naknennuk.",
+        "model": "matses-transcriber",
+        "latency_ms": 842.13
+    }
     ```
 
     Error handling:
     - 400: empty upload
     - 415: unsupported content type
     - 500: model runtime error
+
+    Important notes:
+    - `source_language` and `target_language` must be one of: `pt-br` (**Portuguese**), `mtr` (**Matses**), `mtq` (**Matis**).
+    - These codes are used to form the prompt for the model.
+    - If translation fails, the endpoint returns 500 with details.
     """
     try:
         service = get_transcription_service()
@@ -250,12 +273,22 @@ async def transcribe_audio(
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Uploaded audio stream is empty.")
 
+    normalised_input = input_language.strip().lower()
+    normalised_output = output_language.strip().lower()
+
     try:
-        result = service.transcribe(audio_bytes, content_type=audio_file.content_type)
+        result = await service.transcribe(
+            audio_bytes,
+            input_language=normalised_input,
+            output_language=normalised_output,
+            content_type=audio_file.content_type,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:  # pragma: no cover - propagate model errors
         logger.exception("Transcription failed: %s", exc)
         raise HTTPException(status_code=500, detail="Transcription model error: " + str(exc))
-    return TranscriptionResponse(text=result.text)
+    return TranscriptionResponse(text=result.text, model=result.model, latency_ms=result.latency_ms)
 
 
 @app.post("/synthetize", response_model=SynthetizeResponse, tags=["Synthetization"])
@@ -304,11 +337,26 @@ async def synthetize_text(payload: SynthetizePayload) -> SynthetizeResponse:
 @app.on_event("startup")
 async def warmup_dependencies() -> None:
     # Warm up heavy dependencies ahead of the first request so cold starts are predictable.
-    for supplier in (get_translation_agent, get_transcription_service, get_speech_synthesizer):
+    for supplier in (get_translation_agent, get_speech_synthesizer):
         try:
             supplier()
         except Exception as exc:  # pragma: no cover - defensive path
             wrapped = getattr(supplier, "__wrapped__", supplier)
             supplier_name = getattr(wrapped, "__name__", repr(supplier))
             logger.warning("Warm-up for %s failed: %s", supplier_name, exc)
+
+    service = get_transcription_service()
+    try:
+        await service.ensure_ready()
+    except Exception as exc:  # pragma: no cover - defensive path
+        logger.warning("Warm-up for transcription service failed: %s", exc)
+
+
+@app.on_event("shutdown")
+async def shutdown_dependencies() -> None:
+    service = get_transcription_service()
+    try:
+        await service.close()
+    except Exception as exc:  # pragma: no cover - defensive path
+        logger.warning("Failed to close transcription service cleanly: %s", exc)
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-import uuid
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from src.domain.models import AggregatedChunk
@@ -12,6 +12,52 @@ from src.domain.cosmos_store import CosmosDocumentStore, CosmosPersistenceError,
 from src.config.settings import AppSettings, CosmosSettings
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class DialogueHistory:
+    """Aggregate of persisted dialogue activity for resuming workflows."""
+
+    dialogue_id: str
+    events: List[Dict[str, Any]] = field(default_factory=list)
+    iterations: List[Dict[str, Any]] = field(default_factory=list)
+    result: Optional[Dict[str, Any]] = None
+
+    @property
+    def latest_iteration(self) -> Optional[Dict[str, Any]]:
+        if not self.iterations:
+            return None
+        return max(
+            self.iterations,
+            key=lambda item: (
+                item.get("iteration", 0),
+                item.get("ts", 0),
+                item.get("ts_ns", 0),
+                item.get("id", ""),
+            ),
+        )
+
+    @property
+    def latest_status(self) -> Optional[str]:
+        latest = self.latest_iteration
+        if latest:
+            status = latest.get("status")
+            if status:
+                return str(status).lower()
+        if self.result:
+            payload = self.result.get("result") or {}
+            if payload:
+                return "aceito" if payload.get("aceito", True) else "rejeitado"
+        return None
+
+    @property
+    def accepted_result(self) -> Optional[Dict[str, Any]]:
+        if not self.result:
+            return None
+        payload = self.result.get("result")
+        if isinstance(payload, dict):
+            return payload
+        return None
 
 
 class CosmosChunkRepository:
@@ -170,6 +216,75 @@ class CosmosTranslationRepository:
         if self._store:
             await self._store.close()
 
+    async def load_dialogue_history(self, dialogue_id: str) -> DialogueHistory:
+        history = DialogueHistory(dialogue_id=dialogue_id)
+        if not self._store:
+            return history
+        try:
+            container: Any = await self._store._get_container()  # type: ignore[attr-defined]
+        except CosmosPersistenceError as exc:  # pragma: no cover - network dependent
+            logger.warning(
+                "Failed to access Cosmos container for %s/%s: %s",
+                self._language,
+                dialogue_id,
+                exc,
+            )
+            return history
+
+        query = "SELECT * FROM c WHERE c.dialogue_id = @dialogue_id ORDER BY c.ts"
+        params = [{"name": "@dialogue_id", "value": dialogue_id}]
+        try:
+            iterator = container.query_items(
+                query=query,
+                parameters=params,
+                enable_cross_partition_query=True,
+            )
+        except TypeError:  # pragma: no cover - fallback for older SDKs
+            iterator = container.query_items(query=query, parameters=params)
+
+        items: List[Dict[str, Any]] = []
+        try:
+            if hasattr(iterator, "__aiter__"):
+                async for item in iterator:  # type: ignore[attr-defined]
+                    items.append(item)
+            else:
+                for item in iterator:  # pragma: no cover - sync iterator fallback
+                    items.append(item)
+        except Exception as exc:  # pragma: no cover - network dependent
+            cosmos_error_cls = getattr(self._store, "_cosmos_error_cls", None)
+            if cosmos_error_cls and isinstance(exc, cosmos_error_cls):
+                logger.warning(
+                    "Cosmos query failed for %s/%s: %s",
+                    self._language,
+                    dialogue_id,
+                    exc,
+                )
+            else:
+                logger.debug(
+                    "Unexpected error reading dialogue %s/%s history: %s",
+                    self._language,
+                    dialogue_id,
+                    exc,
+                )
+            return history
+
+        items.sort(
+            key=lambda doc: (
+                doc.get("ts", 0),
+                doc.get("ts_ns", 0),
+                doc.get("id", ""),
+            )
+        )
+        for item in items:
+            doc_type = item.get("type")
+            if doc_type == "translation_event":
+                history.events.append(item)
+            elif doc_type == "translation_iteration":
+                history.iterations.append(item)
+            elif doc_type == "translation_result":
+                history.result = item
+        return history
+
     def _build_document(
         self,
         doc_type: str,
@@ -177,13 +292,15 @@ class CosmosTranslationRepository:
         extra: Dict[str, Any],
         deterministic_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        doc_id = deterministic_id or f"evt::{dialogue_id}::{uuid.uuid4().hex}"
+        timestamp_ns = time.time_ns()
+        doc_id = deterministic_id or f"evt::{dialogue_id}::{timestamp_ns}"
         base: Dict[str, Any] = {
             "id": doc_id,
             "type": doc_type,
             "language": self._language,
             "dialogue_id": dialogue_id,
-            "ts": int(time.time()),
+            "ts": int(timestamp_ns // 1_000_000_000),
+            "ts_ns": timestamp_ns,
         }
         base.update(extra)
         return base

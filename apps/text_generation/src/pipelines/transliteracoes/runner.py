@@ -11,6 +11,7 @@ import os
 import re
 import asyncio
 import json
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -62,6 +63,9 @@ STOP_WORDS = {
     "biometria",
 }
 DEFAULT_LANGUAGE_DICTIONARY = ""
+
+class AgentTimeoutError(RuntimeError):
+    """Raised when an agent run exceeds the maximum allowed duration."""
 
 
 def _sanitize_dialogue_id(dialogue: Dict[str, Any]) -> str:
@@ -166,14 +170,20 @@ class FoundryChatAgent:
         name: str,
         *,
         poll_interval: float = 2.0,
+        agent_id: Optional[str] = None,
+        run_timeout: float = 300.0,
+        run_alert_threshold: float = 180.0,
     ) -> None:
         """Configura o agente com cliente, modelo e prompt, definindo a estratégia que cada etapa usará ao gerar respostas."""
         self._client = client
         self._model = model
         self._system_prompt = system_prompt
         self._name = name
-        self._agent_id: Optional[str] = None
+        self._agent_id: Optional[str] = agent_id
+        self._agent_owned = agent_id is None
         self._poll_interval = max(poll_interval, 0.5)
+        self._run_timeout = max(run_timeout, 60.0)
+        self._run_alert_threshold = min(max(run_alert_threshold, 0.0), self._run_timeout)
 
     async def generate(
         self,
@@ -193,7 +203,7 @@ class FoundryChatAgent:
 
     async def close(self) -> None:
         """Encerra o agente remoto para evitar resíduos de estado que poderiam afetar execuções posteriores."""
-        if not self._agent_id:
+        if not self._agent_id or not self._agent_owned:
             return
         agent_id = self._agent_id
         self._agent_id = None
@@ -215,6 +225,7 @@ class FoundryChatAgent:
             return agent.id
 
         self._agent_id = await asyncio.to_thread(_create)
+        self._agent_owned = True
         return self._agent_id
 
     async def _run_agent(
@@ -256,9 +267,19 @@ class FoundryChatAgent:
                 thread_id=thread.id,
                 agent_id=agent_id,
             )
+            run_id = getattr(run, "id", None)
+            if run_id:
+                LOGGER.info(
+                    "[%s] run iniciado dialogo=%s run=%s",
+                    self._name,
+                    dialogue_id,
+                    run_id,
+                )
 
             latest_assistant_text = ""
             status = getattr(run, "status", "")
+            start_time = time.monotonic()
+            alert_logged = False
 
             while True:
                 latest_assistant_text = (
@@ -271,14 +292,49 @@ class FoundryChatAgent:
                 ) or latest_assistant_text
 
                 status = getattr(run, "status", "")
+                elapsed = time.monotonic() - start_time
+                if (
+                    run_id
+                    and not alert_logged
+                    and elapsed >= self._run_alert_threshold
+                    and status in {"queued", "in_progress"}
+                ):
+                    LOGGER.warning(
+                        "[%s] run=%s dialogo=%s aguardando %.0fs status=%s",
+                        self._name,
+                        run_id,
+                        dialogue_id,
+                        elapsed,
+                        status,
+                    )
+                    alert_logged = True
+
                 if status not in {"queued", "in_progress"}:
                     break
+
+                if elapsed >= self._run_timeout:
+                    await self._cancel_run(thread_id=thread.id, run_id=run_id)
+                    raise AgentTimeoutError(
+                        f"{self._name} excedeu {self._run_timeout:.0f}s dialogo={dialogue_id} run={run_id or 'desconhecido'}"
+                    )
 
                 await asyncio.sleep(self._poll_interval)
                 run = await asyncio.to_thread(
                     self._client.agents.runs.get,
                     thread_id=thread.id,
                     run_id=run.id,
+                )
+                run_id = getattr(run, "id", run_id)
+
+            total_elapsed = time.monotonic() - start_time
+            if run_id:
+                LOGGER.info(
+                    "[%s] run concluido dialogo=%s run=%s status=%s duracao=%.0fs",
+                    self._name,
+                    dialogue_id,
+                    run_id,
+                    status,
+                    total_elapsed,
                 )
 
             if status == "failed":
@@ -357,6 +413,26 @@ class FoundryChatAgent:
                 latest_assistant_text = payload
 
         return latest_assistant_text
+
+    async def _cancel_run(self, *, thread_id: str, run_id: Optional[str]) -> None:
+        if not run_id:
+            return
+        cancel = getattr(self._client.agents.runs, "cancel", None)
+        if not callable(cancel):
+            LOGGER.debug("[%s] cancelamento de run indisponível", self._name)
+            return
+        try:
+            await asyncio.to_thread(cancel, thread_id=thread_id, run_id=run_id)
+            LOGGER.warning(
+                "[%s] run=%s cancelado após exceder limite", self._name, run_id
+            )
+        except Exception as exc:  # pragma: no cover - best effort cancellation
+            LOGGER.debug(
+                "[%s] falha ao cancelar run=%s: %s",
+                self._name,
+                run_id,
+                exc,
+            )
 
     def _serialize_message_payload(self, message: Any, role: str) -> Any:
         """Converte o conteúdo da mensagem em estrutura serializável para armazenamento incremental."""
@@ -444,7 +520,33 @@ class TranslationWorkflow:
 
     async def run(self) -> Dict[str, Any]:
         """Percorre os estados até convergir, produzindo o pacote final que representa o resultado para o diálogo atual."""
-        await self._transition(TranslatingState())
+        accepted_snapshot = await self._rehydrate_from_history()
+        if self.status == "aceito" and accepted_snapshot:
+            LOGGER.info("dialogo=%s retomado de resultado aceito", self.dialogue_id)
+            return self._result_payload()
+
+        timeout_attempts = 0
+        while True:
+            initial_state = self._initial_state()
+            if initial_state is None:
+                break
+            try:
+                await self._transition(initial_state)
+                break
+            except AgentTimeoutError as exc:
+                timeout_attempts += 1
+                LOGGER.warning(
+                    "dialogo=%s timeout=%s tentativa=%d",
+                    self.dialogue_id,
+                    exc,
+                    timeout_attempts,
+                )
+                await asyncio.sleep(1)
+                await self._rehydrate_from_history()
+
+        return self._result_payload()
+
+    def _result_payload(self) -> Dict[str, Any]:
         return {
             "dialogo": self.dialogue,
             "idioma": self.idioma,
@@ -455,6 +557,37 @@ class TranslationWorkflow:
             "referencias": self.references,
             "forcado": self.forced_accept,
         }
+
+    async def _rehydrate_from_history(self) -> Optional[Dict[str, Any]]:
+        history = await self.repository.load_dialogue_history(self.dialogue_id)
+        accepted = history.accepted_result
+        if accepted:
+            self.iteration = int(accepted.get("iteracoes") or self.iteration)
+            self.translator_payload = accepted.get("transliteracao")
+            self.reviewer_payload = accepted.get("review")
+            self.references = accepted.get("referencias") or []
+            self.status = "aceito" if accepted.get("aceito", True) else "rejeitado"
+            self.forced_accept = not accepted.get("aceito", True)
+            return accepted
+
+        latest_iteration = history.latest_iteration
+        if latest_iteration:
+            self.iteration = int(latest_iteration.get("iteration") or self.iteration)
+            self.translator_payload = latest_iteration.get("translator_payload")
+            self.reviewer_payload = latest_iteration.get("reviewer_payload")
+            self.references = latest_iteration.get("referencias_indexadas") or []
+            latest_status = str(latest_iteration.get("status") or "pendente").lower()
+            self.status = latest_status or self.status
+        return None
+
+    def _initial_state(self) -> Optional[WorkflowState]:
+        if self.status == "aceito":
+            return None
+        if self.status in {"aguardando_revisao", "traduzido"}:
+            return TranslatedState()
+        if self.status == "rejeitado" and self.iteration > 0:
+            return RejectedState()
+        return TranslatingState()
 
     async def _transition(self, state: Optional[WorkflowState]) -> None:
         """Avança para o próximo estado, garantindo que cada decisão seja aplicada na ordem correta para não distorcer o resultado."""
@@ -511,18 +644,30 @@ class TranslatingState(WorkflowState):
 
     async def run(self, context: TranslationWorkflow) -> Optional[WorkflowState]:
         """Coleta referências, dispara o agente tradutor e encaminha o fluxo para validação, influenciando o conteúdo proposto."""
-        context.iteration += 1
+        next_iteration = context.iteration + 1
         context.references = await context.collect_references()
         LOGGER.info(
             "dialogo=%s tentativa=%d referencias=%d",
             context.dialogue_id,
-            context.iteration,
+            next_iteration,
             len(context.references),
         )
-        context.translator_payload = await context.translator.generate(
+        translator_payload = await context.translator.generate(
             context.build_translator_payload(),
             dialogue_id=context.dialogue_id,
             repository=context.repository,
+        )
+        context.iteration = next_iteration
+        context.translator_payload = translator_payload
+        context.status = "aguardando_revisao"
+        # Persist translator output so a restart can resume from the reviewer stage.
+        await context.repository.append_iteration(
+            dialogue_id=context.dialogue_id,
+            iteration=context.iteration,
+            translator_payload=context.translator_payload,
+            reviewer_payload=None,
+            references=context.references,
+            status="aguardando_revisao",
         )
         return TranslatedState()
 
@@ -625,6 +770,21 @@ def _resolve_model(env_keys: Sequence[str], fallback: str) -> str:
     return fallback
 
 
+def _resolve_agent_identifier(role: str, idioma: str) -> Optional[str]:
+    """Busca identificadores de agentes pré-provisionados para reutilização."""
+    prefix = role.upper()
+    idioma_token = re.sub(r"[^0-9A-Za-z]+", "_", idioma).upper()
+    candidates = (
+        f"{prefix}_{idioma_token}_AGENT_ID",
+        f"{prefix}_AGENT_ID",
+    )
+    for key in candidates:
+        value = os.getenv(key)
+        if value:
+            return value
+    return None
+
+
 async def _build_client(
     settings: AppSettings,
     idioma: str,
@@ -659,17 +819,26 @@ async def _build_client(
         settings.foundry.chat_model or "gpt-4o",
     )
 
+    translator_agent_id = _resolve_agent_identifier("translator", idioma)
+    reviewer_agent_id = _resolve_agent_identifier("reviewer", idioma)
+    if translator_agent_id:
+        LOGGER.debug("Reutilizando agente tradutor fixo id=%s", translator_agent_id)
+    if reviewer_agent_id:
+        LOGGER.debug("Reutilizando agente revisor fixo id=%s", reviewer_agent_id)
+
     translator_agent = FoundryChatAgent(
         project_client,
         model=translator_model,
         system_prompt=_translator_prompt(idioma),
         name=f"translator-{idioma}",
+        agent_id=translator_agent_id,
     )
     reviewer_agent = FoundryChatAgent(
         project_client,
         model=reviewer_model,
         system_prompt=_reviewer_prompt(idioma),
         name=f"reviewer-{idioma}",
+        agent_id=reviewer_agent_id,
     )
 
     return project_client, translator_agent, reviewer_agent, credential

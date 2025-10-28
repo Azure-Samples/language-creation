@@ -13,6 +13,7 @@ dependencies = [
     "pydantic",
     "azure-core",
     "azure-identity",
+    "aiohttp>=3.10.0,<4.0.0",
     "azure-cognitiveservices-speech>=1.43.0,<2.0.0",
     "azure-ai-inference==1.0.0b9",
     "fastapi>=0.116.1,<0.117.0",

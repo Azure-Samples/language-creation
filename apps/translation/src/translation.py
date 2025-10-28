@@ -152,7 +152,7 @@ class AzureInferenceTranslationAgent:
 		return TranslationOutput(
 			translated_text=translated_text,
 			latency_ms=latency_ms,
-			model=self._config.deployment,
+			model=self._config.deployment,  # type: ignore
 		)
 
 	def _resolve_credential(self) -> DefaultAzureCredential | AzureKeyCredential:
