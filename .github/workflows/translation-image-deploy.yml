@@ -23,7 +23,7 @@ jobs:
     env:
       REGISTRY_NAME: ${{ vars.AZURE_TRANSLATION_ACR_NAME }}
       IMAGE_NAME: ${{ vars.AZURE_TRANSLATION_IMAGE_NAME }}
-      IMAGE_TAG: ${{ github.event.inputs.image-tag || github.sha }}
+      IMAGE_TAG: 'latest'
       AZ_SUBSCRIPTION: ${{ fromJson(secrets.AZURE_CREDENTIALS).subscriptionId }}
       BUILD_STAGE: prod
     steps:
