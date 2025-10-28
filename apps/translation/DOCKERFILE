@@ -13,7 +13,14 @@ WORKDIR /app
 
 # Build stage compiles native deps once and reuses the venv downstream.
 RUN apt-get update \
-	&& apt-get install --no-install-recommends -y build-essential \
+	&& apt-get install --no-install-recommends -y \
+		build-essential \
+		libasound2-dev \
+		libpulse-dev \
+		libasound2 \
+		libpulse0 \
+		libssl3 \
+		ca-certificates \
 	&& rm -rf /var/lib/apt/lists/*
 
 COPY pyproject.toml README.md ./
@@ -47,6 +54,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 	VIRTUAL_ENV=/opt/venv \
 	PATH="/opt/venv/bin:$PATH"
 WORKDIR /app
+
+# Install runtime audio libraries for Azure Speech SDK
+RUN apt-get update \
+	&& apt-get install --no-install-recommends -y \
+		libasound2 \
+		libpulse0 \
+		libssl3 \
+		ca-certificates \
+	&& rm -rf /var/lib/apt/lists/*
+
 RUN python -m venv "$VIRTUAL_ENV"
 COPY --from=build /tmp/runtime_wheels /tmp/runtime_wheels
 RUN pip install --upgrade pip \

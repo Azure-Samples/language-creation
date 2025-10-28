@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       image-tag:
-        description: Optional tag for the pushed image (defaults to commit SHA)
+        description: Optional tag for the pushed image (defaults to 'latest')
         required: false
 
 jobs:
