@@ -1,0 +1,44 @@
+name: Build and Push Translation Image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/translation/**'
+      - 'configs/translation/build_and_push_acr.sh'
+      - '.github/workflows/translation-image-deploy.yml'
+  workflow_dispatch:
+    inputs:
+      image-tag:
+        description: Optional tag for the pushed image (defaults to commit SHA)
+        required: false
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REGISTRY_NAME: ${{ vars.AZURE_TRANSLATION_ACR_NAME }}
+      IMAGE_NAME: ${{ vars.AZURE_TRANSLATION_IMAGE_NAME }}
+      IMAGE_TAG: ${{ github.event.inputs.image-tag || github.sha }}
+      AZ_SUBSCRIPTION: ${{ fromJson(secrets.AZURE_CREDENTIALS).subscriptionId }}
+      BUILD_STAGE: prod
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to Azure
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Build and push container image
+        run: |
+          set -euo pipefail
+          chmod +x configs/translation/build_and_push_acr.sh
+          REGISTRY_NAME=${REGISTRY_NAME:-vjavariacr}
+          IMAGE_NAME=${IMAGE_NAME:-apps/translation}
+          ./configs/translation/build_and_push_acr.sh "$REGISTRY_NAME" "$IMAGE_NAME" "$IMAGE_TAG"

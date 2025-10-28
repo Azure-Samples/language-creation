@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import io
 import os
 import time
 from functools import lru_cache
 
 import psutil
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 
@@ -58,7 +59,7 @@ class TranslationPayload(BaseModel):
     target_language: str = Field(..., min_length=2)
 
     class Config:
-        schema_extra = {
+        json_schema_extra = {
             "example": {
                 "text": "Hello, how are you?",
                 "source_language": "en",
@@ -101,6 +102,17 @@ app = FastAPI(
     description=description,
     openapi_tags=tags_metadata,
 )
+
+
+def _resolve_audio_media(audio_format: str) -> tuple[str, str]:
+    token = (audio_format or "").lower()
+    if "mp3" in token:
+        return "mp3", "audio/mpeg"
+    if "pcm" in token or "wav" in token or "riff" in token:
+        return "wav", "audio/wav"
+    if "ogg" in token:
+        return "ogg", "audio/ogg"
+    return "bin", "application/octet-stream"
 
 app.add_middleware(
     CORSMiddleware,
@@ -292,7 +304,13 @@ async def transcribe_audio(
 
 
 @app.post("/synthetize", response_model=SynthetizeResponse, tags=["Synthetization"])
-async def synthetize_text(payload: SynthetizePayload) -> SynthetizeResponse:
+async def synthetize_text(
+    payload: SynthetizePayload,
+    download: bool = Query(
+        False,
+        description="Return the synthesised audio as a downloadable file instead of JSON metadata.",
+    ),
+) -> SynthetizeResponse | StreamingResponse:
     """
     Generate audio (SSML) from text using Azure Speech.
 
@@ -303,6 +321,9 @@ async def synthetize_text(payload: SynthetizePayload) -> SynthetizeResponse:
     - `role` (optional): role metadata to further modify prosody where supported
 
     The response contains base64 audio (`audio_base64`) along with the SSML used to produce it.
+
+    Query parameters:
+    - `download`: when `true`, the endpoint returns an audio file attachment so it can be played immediately.
 
     SSML is useful to fine tune prosody, pronunciation and audio features. You can reuse or edit
     the returned `ssml` to reproduce or tweak audio in subsequent calls.
@@ -326,6 +347,16 @@ async def synthetize_text(payload: SynthetizePayload) -> SynthetizeResponse:
         role=payload.role,
     )
     result = synthesizer.synthesize(parameters)
+
+    if download:
+        extension, media_type = _resolve_audio_media(result.audio_format)
+        filename = f"synthetized_{int(time.time())}.{extension}"
+        return StreamingResponse(
+            io.BytesIO(result.audio_bytes),
+            media_type=media_type,
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+
     return SynthetizeResponse(
         audio_base64=result.audio_base64,
         voice=result.voice,

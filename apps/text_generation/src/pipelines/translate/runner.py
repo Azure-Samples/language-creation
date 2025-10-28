@@ -169,7 +169,7 @@ def _load_translation_prompts() -> Tuple[Template, str, str]:
 	if PROMPT_CACHE:
 		return PROMPT_CACHE
 
-	translation_src = Path(__file__).resolve().parents[5] / "translation" / "src" / "prompts.py"
+	translation_src = Path(__file__).resolve().parents[4] / "translation" / "src" / "prompts.py"
 	if not translation_src.exists():
 		raise FileNotFoundError(
 			f"Translation prompts module not found at {translation_src}. Ensure translation app is available."

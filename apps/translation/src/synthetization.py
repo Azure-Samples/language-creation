@@ -27,6 +27,7 @@ class SynthesisConfig:
 	region: str
 	voice: str
 	audio_format: str
+	key: Optional[str]
 
 	@classmethod
 	def from_env(cls) -> "SynthesisConfig":
@@ -35,9 +36,10 @@ class SynthesisConfig:
 		audio_format = os.getenv(
 			"AZURE_SPEECH_AUDIO_FORMAT", "audio-24khz-48kbitrate-mono-mp3"
 		)
+		key = os.getenv("AZURE_SPEECH_KEY")
 		if not region:
 			raise ValueError("Azure Speech region not configured.")
-		return cls(region=region, voice=voice, audio_format=audio_format)
+		return cls(region=region, voice=voice, audio_format=audio_format, key=key)
 
 
 @dataclass(frozen=True)
@@ -54,6 +56,7 @@ class SynthesisParameters:
 class SynthesisResult:
 	"""Synthetisation output returned to the API layer."""
 
+	audio_bytes: bytes
 	audio_base64: str
 	voice: str
 	audio_format: str
@@ -65,7 +68,11 @@ class AzureSpeechSynthesizer:
 
 	def __init__(self, config: SynthesisConfig) -> None:
 		self._config = config
-		self._credential = DefaultAzureCredential()
+		self._credential: Optional[DefaultAzureCredential]
+		if config.key:
+			self._credential = None
+		else:
+			self._credential = DefaultAzureCredential()
 
 	@property
 	def default_voice(self) -> str:
@@ -80,10 +87,19 @@ class AzureSpeechSynthesizer:
 			raise ValueError("No text provided for synthetisation.")
 
 		voice = parameters.voice or self._config.voice
-		token = self._credential.get_token("https://cognitiveservices.azure.com/.default")
-		speech_config = speechsdk.SpeechConfig(
-			auth_token=token.token, region=self._config.region
-		)
+		if self._config.key:
+			speech_config = speechsdk.SpeechConfig(
+				subscription=self._config.key,
+				region=self._config.region,
+			)
+		else:
+			if not self._credential:
+				raise RuntimeError("Azure credential unavailable for speech synthesis.")
+			token = self._credential.get_token("https://cognitiveservices.azure.com/.default")
+			speech_config = speechsdk.SpeechConfig(
+				auth_token=token.token,
+				region=self._config.region,
+			)
 		speech_config.speech_synthesis_voice_name = voice
 		speech_config.set_speech_synthesis_output_format(
 			_FORMAT_MAP.get(
@@ -92,24 +108,37 @@ class AzureSpeechSynthesizer:
 			)
 		)
 
-		audio_config = speechsdk.audio.AudioOutputConfig(use_default_speaker=False)
 		ssml = self._build_ssml(parameters.text.strip(), voice, parameters)
 		logger.debug("Synthesising speech with voice %s", voice)
 
 		synthesizer = speechsdk.SpeechSynthesizer(
 			speech_config=speech_config,
-			audio_config=audio_config,
 		)
 		result = synthesizer.speak_ssml_async(ssml).get()
 		reason = getattr(result, "reason", None)
 		if reason != speechsdk.ResultReason.SynthesizingAudioCompleted:
-			logger.error("Speech synthesis failed with reason: %s", reason)
+			if reason == speechsdk.ResultReason.Canceled:
+				cancellation = result.cancellation_details  # type: ignore[attr-defined]
+				error_code = getattr(cancellation, "error_code", None)
+				error_details = getattr(cancellation, "error_details", "")
+				logger.error(
+					"Speech synthesis canceled error_code=%s details=%s",
+					error_code,
+					error_details,
+				)
+			else:
+				logger.error("Speech synthesis failed with reason: %s", reason)
 			raise RuntimeError("Azure Speech synthesis failed.")
 
-		audio_stream = speechsdk.AudioDataStream(result)
-		audio_data = audio_stream.readall()  # type: ignore[attr-defined]
+		audio_data_raw = getattr(result, "audio_data", None)
+		if not audio_data_raw:
+			logger.error("Speech synthesis completed but returned no audio data")
+			raise RuntimeError("Azure Speech synthesis returned empty audio data.")
+
+		audio_data = bytes(audio_data_raw)
 		encoded_audio = base64.b64encode(audio_data).decode("ascii")
 		return SynthesisResult(
+			audio_bytes=audio_data,
 			audio_base64=encoded_audio,
 			voice=voice,
 			audio_format=self._config.audio_format,
