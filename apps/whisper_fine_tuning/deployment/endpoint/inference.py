@@ -12,7 +12,9 @@ import base64, json, os, pathlib, requests
 # https://docs.microsoft.com/azure/machine-learning/how-to-deploy-advanced-entry-script
 load_dotenv()  # Load environment variables from a .env file
 
-audio_path = pathlib.Path("/Users/karinaassiniandreatta/Documents/06 microsoft_codes/azuresamples/whisper-fine-tuning/src/core/create_data/matis/train_data/audio2.ogg")
+audio_path = pathlib.Path(
+    "/Users/karinaassiniandreatta/Documents/06 microsoft_codes/azuresamples/whisper-fine-tuning/src/core/create_data/matis/train_data/audio2.ogg"
+)
 audio_b64 = base64.b64encode(audio_path.read_bytes()).decode("utf-8")
 
 payload = {
@@ -25,14 +27,21 @@ payload = {
 }
 body = str.encode(json.dumps(payload))
 
-url = os.getenv("SCORE_ENDPOINT", "https://ml-sandbox-core-hdydq.eastus2.inference.ml.azure.com/score")
+url = os.getenv(
+    "SCORE_ENDPOINT",
+    "https://ml-sandbox-core-hdydq.eastus2.inference.ml.azure.com/score",
+)
 # Replace this with the primary/secondary key, AMLToken, or Microsoft Entra ID token for the endpoint
 api_key = os.getenv("API_KEY")
 if not api_key:
     raise Exception("A key should be provided to invoke the endpoint")
 
 
-headers = {'Content-Type':'application/json', 'Accept': 'application/json', 'Authorization':('Bearer '+ api_key)}
+headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+    "Authorization": ("Bearer " + api_key),
+}
 
 req = urllib.request.Request(url, body, headers)
 
@@ -58,6 +67,4 @@ except urllib.error.HTTPError as error:
 
     # Print the headers - they include the requert ID and the timestamp, which are useful for debugging the failure
     print(error.info())
-    print(error.read().decode("utf8", 'ignore'))
-
-
+    print(error.read().decode("utf8", "ignore"))

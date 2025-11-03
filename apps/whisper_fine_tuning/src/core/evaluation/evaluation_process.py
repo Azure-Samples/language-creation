@@ -89,13 +89,15 @@ def main(args):
         logging.info("Custom model and tokenizer loaded successfully.")
 
     whisper_asr = pipeline(
-        "automatic-speech-recognition", model=model_id, device=args.device,
+        "automatic-speech-recognition",
+        model=model_id,
+        device=args.device,
         generate_kwargs={
-        "repetition_penalty": 1.2,
-        "no_repeat_ngram_size": 3,
-        "max_new_tokens": 128,
-        "do_sample": False
-    }
+            "repetition_penalty": 1.2,
+            "no_repeat_ngram_size": 3,
+            "max_new_tokens": 128,
+            "do_sample": False,
+        },
     )
 
     whisper_asr.model.config.forced_decoder_ids = (

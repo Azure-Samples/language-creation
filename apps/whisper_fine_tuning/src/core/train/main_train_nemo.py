@@ -1,5 +1,5 @@
-
 import os
+
 os.environ.setdefault("LIGHTNING_DISABLE_ADLFS_IMPORT", "1")
 os.environ.setdefault("NUMBA_CUDA_ARCH_LIST", "70")  # use "75" if you prefer
 os.environ.setdefault("NUMBA_CUDA_USE_NVIDIA_BINDING", "1")
@@ -15,6 +15,7 @@ from typing import Optional
 import mlflow
 import pytorch_lightning as pl
 import torch
+
 if torch.cuda.is_available():
     torch.set_float32_matmul_precision("high")
     torch.backends.cuda.matmul.allow_tf32 = True
@@ -36,7 +37,10 @@ from apps.whisper_fine_tuning.src.core.train.core.train_nemo import (
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-import faulthandler; faulthandler.enable()
+import faulthandler
+
+faulthandler.enable()
+
 
 def resolve_checkpoint_path(
     checkpoint_path: Optional[str],
@@ -85,7 +89,9 @@ def main() -> None:
     parser.add_argument("--num_workers", type=int, default=4)
     parser.add_argument("--sample_rate", type=int, default=16000)
 
-    parser.add_argument("--apply_lora", dest="apply_lora", action="store_true", default=True)
+    parser.add_argument(
+        "--apply_lora", dest="apply_lora", action="store_true", default=True
+    )
     parser.add_argument("--no_lora", dest="apply_lora", action="store_false")
     parser.add_argument("--lora_r", type=int, default=64)
     parser.add_argument("--lora_alpha", type=int, default=128)
@@ -132,7 +138,10 @@ def main() -> None:
     logger.info("CUDA available: %s", gpu_available)
     if gpu_available:
         logger.info("CUDA devices: %d", torch.cuda.device_count())
-        logger.info("Current device: %s", torch.cuda.get_device_name(torch.cuda.current_device()))
+        logger.info(
+            "Current device: %s",
+            torch.cuda.get_device_name(torch.cuda.current_device()),
+        )
     else:
         logger.warning("GPU not detected; training will fall back to CPU.")
 
@@ -180,7 +189,11 @@ def main() -> None:
     )
 
     target_modules = (
-        [module.strip() for module in args.lora_target_modules.split(",") if module.strip()]
+        [
+            module.strip()
+            for module in args.lora_target_modules.split(",")
+            if module.strip()
+        ]
         if args.lora_target_modules
         else None
     )

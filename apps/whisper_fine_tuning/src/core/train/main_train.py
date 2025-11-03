@@ -17,7 +17,10 @@ from transformers import (
 
 # Fix the path to point to the repository root where 'src' directory is located
 from pathlib import Path
-APP_ROOT = Path(__file__).resolve().parents[3]  # …/language-creation/apps/whisper_fine_tuning
+
+APP_ROOT = (
+    Path(__file__).resolve().parents[3]
+)  # …/language-creation/apps/whisper_fine_tuning
 if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 print(sys.path)
@@ -89,7 +92,7 @@ def main():
         default="steps",
         help="list of datasets to be used for training.",
     )
-    
+
     # Add experiment name argument
     parser.add_argument(
         "--experiment_name",
@@ -105,11 +108,13 @@ def main():
 
     # Generate experiment name if not provided
     if args.experiment_name is None:
-        model_short = args.model_name.split('/')[-1]  # e.g., "whisper-large-v2"
+        model_short = args.model_name.split("/")[-1]  # e.g., "whisper-large-v2"
         language_short = args.language.lower()
         lora_suffix = "-lora" if args.apply_lora else ""
-        timestamp = datetime.now().strftime('%Y%m%d')
-        args.experiment_name = f"whisper-{language_short}-{model_short}{lora_suffix}-{timestamp}"
+        timestamp = datetime.now().strftime("%Y%m%d")
+        args.experiment_name = (
+            f"whisper-{language_short}-{model_short}{lora_suffix}-{timestamp}"
+        )
 
     # Set MLflow experiment
     mlflow.set_experiment(args.experiment_name)

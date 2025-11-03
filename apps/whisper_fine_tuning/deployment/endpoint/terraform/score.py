@@ -6,6 +6,7 @@ from pathlib import Path
 import mlflow
 import torch
 
+
 def init():
     global asr_pipeline, device, forced_decoder_ids
 
@@ -24,13 +25,13 @@ def init():
             asr_pipeline.model.to(device)
             asr_pipeline.model.eval()
 
-
     forced_decoder_ids = asr_pipeline.tokenizer.get_decoder_prompt_ids(
-                language="portuguese",
-                task="transcribe",
-            )
+        language="portuguese",
+        task="transcribe",
+    )
 
     print("Whisper pipeline loaded via MLflow and ready.")
+
 
 def run(raw_data):
     try:
@@ -59,13 +60,14 @@ def run(raw_data):
             import numpy as np
             import io
             import soundfile as sf
+
             audio_array, _ = sf.read(io.BytesIO(audio_bytes), dtype="float32")
             generate_kwargs = {
                 "repetition_penalty": 1.2,
                 "no_repeat_ngram_size": 3,
                 "max_new_tokens": 128,
                 "do_sample": False,
-                "forced_decoder_ids": forced_decoder_ids
+                "forced_decoder_ids": forced_decoder_ids,
             }
             pipeline_inputs = {"array": audio_array, "sampling_rate": 16000}
 

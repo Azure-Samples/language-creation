@@ -16,7 +16,9 @@ from omegaconf import OmegaConf
 logger = logging.getLogger(__name__)
 
 try:
-    from nemo.collections.common.parts.mixins.adapter_mixins import LoraConfig as NemoLoraConfig
+    from nemo.collections.common.parts.mixins.adapter_mixins import (
+        LoraConfig as NemoLoraConfig,
+    )
 except ImportError:
     NemoLoraConfig = None
 
@@ -65,6 +67,7 @@ class RNNTLoraConfig:
     use_dora: bool = False
     adapter_name: str = "rnnt_lora"
 
+
 def create_manifest_from_dataset(
     dataset: Dataset,
     manifest_path: str,
@@ -82,7 +85,9 @@ def create_manifest_from_dataset(
         for row in dataset:
             audio_path = row["audio_path"]
             if not audio_path:
-                raise ValueError("Each row must include an audio path for NeMo manifests.")
+                raise ValueError(
+                    "Each row must include an audio path for NeMo manifests."
+                )
 
             duration = None
             # Prefer explicit columns produced during data prep
@@ -115,6 +120,7 @@ def create_manifest_from_dataset(
 
     logger.info("Wrote %d rows to %s", len(dataset), manifest_file)
     return str(manifest_file.resolve())
+
 
 class NemoRNNTTrainer:
     """Fine-tune a NeMo RNNT model with optional LoRA and MLflow logging."""
@@ -156,7 +162,9 @@ class NemoRNNTTrainer:
             mlflow.set_experiment(experiment_name)
 
         trainer = pl.Trainer(**self._build_trainer_kwargs())
-        model = EncDecRNNTBPEModel.restore_from(self.base_checkpoint_path, map_location=self.device)
+        model = EncDecRNNTBPEModel.restore_from(
+            self.base_checkpoint_path, map_location=self.device
+        )
         model.to(self.device)
 
         self._configure_model(model, train_manifest, val_manifest)
@@ -218,7 +226,6 @@ class NemoRNNTTrainer:
         self.log_params_from_dict(asdict(self.optim_config), parent_key="optim")
         if self.apply_lora:
             self.log_params_from_dict(asdict(self.lora_config), parent_key="lora")
-
 
     def _configure_model(
         self,
@@ -282,7 +289,9 @@ class NemoRNNTTrainer:
         if not self.apply_lora:
             return
         if NemoLoraConfig is None or not hasattr(model, "enable_lora"):
-            logger.warning("LoRA support is unavailable in this NeMo build; continuing without adapters.")
+            logger.warning(
+                "LoRA support is unavailable in this NeMo build; continuing without adapters."
+            )
             self.apply_lora = False
             return
 
@@ -298,7 +307,9 @@ class NemoRNNTTrainer:
 
         nemo_lora_cfg = NemoLoraConfig(**lora_kwargs)
         try:
-            model.enable_lora(config=nemo_lora_cfg, adapter_name=self.lora_config.adapter_name)
+            model.enable_lora(
+                config=nemo_lora_cfg, adapter_name=self.lora_config.adapter_name
+            )
         except TypeError:
             model.enable_lora(nemo_lora_cfg)
         self._adapter_name = self.lora_config.adapter_name
@@ -363,7 +374,9 @@ class NemoRNNTTrainer:
                 mlflow.log_param(full_key, str(value)[:max_length])
 
     def _default_run_name(self) -> str:
-        return f"{self.model_name}-finetune-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}"
+        return (
+            f"{self.model_name}-finetune-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}"
+        )
 
 
 def train_nemo_from_datasets(
@@ -387,7 +400,9 @@ def train_nemo_from_datasets(
     """Convenience wrapper to fine-tune NeMo RNNT models from Hugging Face datasets."""
     if val_dataset is None:
         if not 0 < validation_split < 1:
-            raise ValueError("validation_split must be between 0 and 1 when no validation dataset is provided.")
+            raise ValueError(
+                "validation_split must be between 0 and 1 when no validation dataset is provided."
+            )
         split = train_dataset.train_test_split(test_size=validation_split, seed=42)
         train_dataset, val_dataset = split["train"], split["test"]
 
