@@ -1,0 +1,29 @@
+name: whisper-fine-tuning
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  - numpy
+  - pandas
+  - scikit-learn
+  - pytorch
+  - torchaudio
+  - ffmpeg
+  - pip:
+      - ffmpeg-python
+      - transformers
+      - datasets
+      - peft
+      - mlflow
+      - accelerate
+      - bitsandbytes
+      - soundfile
+      - huggingface_hub
+      - evaluate
+      - gradio
+      - sentencepiece
+      - protobuf
+      - typing-extensions
+      - torchcodec

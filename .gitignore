@@ -428,3 +428,23 @@ transliteration*
 infra/target*
 .vscode*
 junk/
+*.code-workspace
+
+# Machine learning artifacts and cache directories
+mlruns/
+custom_data/
+output_model_dir/
+nemo_rnnt_da/
+training_console.log
+cache*
+.mypy_cache/
+.ruff_cache/
+
+# Local dataset directories
+apps/whisper_fine_tuning/data/
+
+*.DS_Store
+
+data/
+
+predictions_dir/

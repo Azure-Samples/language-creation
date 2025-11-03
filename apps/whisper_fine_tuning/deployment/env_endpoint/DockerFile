@@ -1,0 +1,44 @@
+FROM vllm/vllm-openai:latest
+
+# Copy environment file (it lives in the same build context). Avoid copying parent paths.
+# The environment build context configured in Azure ML should point to this folder so
+# `environment.yml` is available at build time.
+COPY conda.yml /tmp/conda.yml
+
+# Instalar Miniconda
+RUN apt-get update && apt-get install -y wget bzip2 && \
+    wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh -O miniconda.sh && \
+    bash miniconda.sh -b -p /opt/conda && \
+    rm miniconda.sh && \
+    /opt/conda/bin/conda clean -afy
+
+
+# Colocar conda no PATH
+ENV PATH=/opt/conda/bin:$PATH
+
+# Update the base conda environment using your environment file (optional).
+# You can remove this step if the base image already includes required deps.
+
+RUN conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main && \
+    conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r && \
+    conda env update --file /tmp/conda.yml --name base && \
+    conda clean -afy
+
+
+# Install ffmpeg if the base image doesn't provide it
+RUN conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main && \
+    conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r && \
+    conda install -c conda-forge "ffmpeg>=5,<7" -y && \
+    conda clean -afy
+
+# MODEL_NAME can be provided as a build-arg (for build-time) or as a runtime env var.
+# Avoid embedding secrets at build time. Prefer passing non-secret values at runtime.
+ARG MODEL_NAME=""
+# If AZUREML_MODEL_DIR is set by the platform at runtime, prefer combining at runtime.
+ENV MODEL_NAME="${MODEL_NAME}"
+
+RUN echo "MODEL_NAME is $MODEL_NAME"
+
+# Entrypoint: the Azure ML runtime exposes AZUREML_MODEL_DIR at runtime when mounting model assets.
+# We construct the effective model path at container start so the same image works locally and in AML.
+CMD ["/bin/bash", "-lc", "MODEL_PATH=\"${AZUREML_MODEL_DIR:-}\${MODEL_NAME}\"; python3 -m vllm.entrypoints.openai.api_server --model \"$MODEL_PATH\" $VLLM_ARGS"]

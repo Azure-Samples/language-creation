@@ -1,0 +1,48 @@
+[tool.poetry]
+name = "whisper-ft"
+version = "0.1.0"
+description = ""
+authors = ["Karina Assini <karinaa@microsoft.com>"]
+
+[tool.poetry.dependencies]
+python = ">=3.11,<4.0"
+pyarrow="16.1.0"
+ipywidgets = "*"
+torch = "*"            # note: prefer installing via conda for correct wheels
+torchcodec = "*"
+accelerate = "*"
+notebook = "*"
+jupyterlab = "*"
+evaluate = "*"
+datasets = "*"
+torchvision = "*"      # prefer conda for native wheels
+peft = "*"
+black = "*"
+ipykernel = "*"
+numpy = "*"
+pandas = "*"
+pre-commit = "*"
+python-dotenv = "*"
+transformers = "*"
+tokenizers = "*"
+jiwer = "*"
+gradio = "*"
+loralib = "*"
+soundfile = ">=0.13.1,<0.14.0"
+ffmpeg-python = "<7"
+librosa="*"
+mlflow="<3.0.0"
+azureml-mlflow="1.60.0.post1"
+bitsandbytes="*"
+torchaudio="*"
+pytorch_lightning="*"
+nemo="*"
+# nemo_toolkit = { version = "==1.23.0", extras = ["asr"] }
+# cuda-python=">12.3"
+
+
+[tool.poetry.group.dev.dependencies]
+
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"
