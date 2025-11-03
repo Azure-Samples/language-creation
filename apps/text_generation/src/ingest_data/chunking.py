@@ -10,17 +10,15 @@ from string import Template
 from typing import Iterable, List
 
 import semantic_kernel as sk
+from azure.core.exceptions import HttpResponseError
+from azure.identity import DefaultAzureCredential
+from pydantic import Field, ValidationError
 from semantic_kernel.agents import AgentThread, ChatCompletionAgent
 from semantic_kernel.connectors.ai import FunctionChoiceBehavior
 from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
 from semantic_kernel.exceptions import AgentInvokeException
 from semantic_kernel.functions.kernel_arguments import KernelArguments
 from semantic_kernel.kernel_pydantic import KernelBaseModel
-
-from pydantic import Field, ValidationError
-
-from azure.core.exceptions import HttpResponseError
-from azure.identity import DefaultAzureCredential
 
 from src.config.settings import AppSettings
 from src.domain.models import AggregatedChunk as DomainAggregatedChunk
@@ -40,25 +38,25 @@ MODEL_SYSTEM_PROMPT = (
     "1. Leia páginas sequenciais de um PDF.\n"
     "2. Leve em consideração chunks existentes (mesmo chunkId e resumo).\n"
     "3. Reaproveite chunks quando houver continuidade lógica explícita; caso contrário crie um novo chunk.\n"
-    "4. Cada chunk deve ser didático, explicar \"como\" realizar a instrução na língua, e trazer apenas conteúdo sequencial coerente.\n"
+    '4. Cada chunk deve ser didático, explicar "como" realizar a instrução na língua, e trazer apenas conteúdo sequencial coerente.\n'
     "5. Use apenas as categorias: SINTAXE, SEMANTICA, ORTOGRAFIA, MORFOLOGIA, MORFOSINTAXE, LEXICO, LEXICOGRÁFICO.\n"
     "6. Quando o conteúdo apresentar versões bilíngues, seu sumário deve apresentar os pares de palavras nas duas línguas. Caso a segunda língua não seja português, traduza-a para o português. Neste caso, a classificação é 'LEXICO'.\n"
     "7. Sempre gere JSON puro conforme o formato informado.\n"
     "Formato:\n"
     "{\n"
-    "  \"chunks\": [\n"
+    '  "chunks": [\n'
     "    {\n"
-    "      \"chunkId\": \"uuid4\",\n"
-    "      \"chunkTopic\": [\"SINTAXE\"],\n"
-    "      \"chunkFiles\": [\"arquivo.pdf\"],\n"
-    "      \"chunkSummary\": \"resumo instrucional\",\n"
-    "      \"chunkContent\": \"texto instrutivo\"\n"
+    '      "chunkId": "uuid4",\n'
+    '      "chunkTopic": ["SINTAXE"],\n'
+    '      "chunkFiles": ["arquivo.pdf"],\n'
+    '      "chunkSummary": "resumo instrucional",\n'
+    '      "chunkContent": "texto instrutivo"\n'
     "    }\n"
     "  ]\n"
     "}\n"
     "Regras adicionais:\n"
     "- Não crie resumo vazio.\n"
-    "- Se a página não tiver instrução clara, resuma declarativamente mas mantenha a orientação de \"como\" fazer.\n"
+    '- Se a página não tiver instrução clara, resuma declarativamente mas mantenha a orientação de "como" fazer.\n'
     "- Nunca inclua comentários fora do JSON.\n"
 )
 
@@ -117,7 +115,9 @@ class ChunkingModelClient:
         def _provide_ad_token() -> str:
             try:
                 return credential.get_token(_COGNITIVE_SCOPE).token
-            except Exception as exc:  # pragma: no cover - credential failures depend on env
+            except (
+                Exception
+            ) as exc:  # pragma: no cover - credential failures depend on env
                 logger.error("Failed to acquire Azure AD token: %s", exc)
                 raise
 
@@ -131,7 +131,9 @@ class ChunkingModelClient:
                 ad_token_provider=_provide_ad_token,
             )
         )
-        settings_prompt = kernel.get_prompt_execution_settings_from_service_id(service_id="chunking")
+        settings_prompt = kernel.get_prompt_execution_settings_from_service_id(
+            service_id="chunking"
+        )
         settings_prompt.function_choice_behavior = FunctionChoiceBehavior.Auto()
         settings_prompt.response_format = AggregatedChunk  # type: ignore[attr-defined]
         self._agent = ChatCompletionAgent(
@@ -142,7 +144,9 @@ class ChunkingModelClient:
             arguments=KernelArguments(settings=settings_prompt),
         )
 
-    async def propose_chunks(self, request: ChunkingRequest) -> List[DomainAggregatedChunk]:
+    async def propose_chunks(
+        self, request: ChunkingRequest
+    ) -> List[DomainAggregatedChunk]:
         existing_payload = [
             {
                 "chunkId": c.chunk_id,
@@ -181,7 +185,12 @@ class ChunkingModelClient:
                 if message and message.content:
                     gathered += message.content
                 last_thread = item.thread
-        except (ValueError, RuntimeError, AgentInvokeException, HttpResponseError) as exc:  # pragma: no cover
+        except (
+            ValueError,
+            RuntimeError,
+            AgentInvokeException,
+            HttpResponseError,
+        ) as exc:  # pragma: no cover
             logger.error("Chunking agent failure: %s", exc)
         finally:
             if last_thread is not None:
@@ -200,11 +209,17 @@ class ChunkingModelClient:
             return []
 
         if payload != normalized:
-            logger.warning("Agent response contained extra text; extracted JSON payload")
+            logger.warning(
+                "Agent response contained extra text; extracted JSON payload"
+            )
 
         try:
             structured = AggregatedChunk.model_validate_json(payload)
-        except (json.JSONDecodeError, ValidationError, ValueError) as exc:  # pragma: no cover
+        except (
+            json.JSONDecodeError,
+            ValidationError,
+            ValueError,
+        ) as exc:  # pragma: no cover
             logger.error("Invalid JSON from agent payload: %s", exc)
             return []
 
@@ -244,7 +259,9 @@ class InstructionalChunkSynthesizer:
         if not page_list:
             return []
 
-        language_history = [c for c in existing if not language or c.language == language]
+        language_history = [
+            c for c in existing if not language or c.language == language
+        ]
         produced: List[DomainAggregatedChunk] = []
         for start in range(0, len(page_list), MAX_PAGES_PER_PROMPT):
             batch = page_list[start : start + MAX_PAGES_PER_PROMPT]
@@ -266,13 +283,17 @@ class InstructionalChunkSynthesizer:
                     chunk.chunk_topic = ["SEMANTICA"]
                 chunk.ensure_topic_invariants()
                 validated.append(chunk)
-            consolidated = self._enforce_continuity(validated, language_history, existing)
+            consolidated = self._enforce_continuity(
+                validated, language_history, existing
+            )
             for chunk in consolidated:
                 chunk.language = language
             produced.extend(consolidated)
         return produced
 
-    def _select_context(self, history: List[DomainAggregatedChunk]) -> List[DomainAggregatedChunk]:
+    def _select_context(
+        self, history: List[DomainAggregatedChunk]
+    ) -> List[DomainAggregatedChunk]:
         if not history:
             return []
         topics_seen: set[tuple[str, ...]] = set()
@@ -306,14 +327,27 @@ class InstructionalChunkSynthesizer:
                 consolidated.append(chunk)
         return consolidated
 
-    def _is_continuation(self, candidate: DomainAggregatedChunk, previous: DomainAggregatedChunk) -> bool:
-        overlapping = bool(set(candidate.chunk_topic).intersection(previous.chunk_topic))
-        has_instruction = candidate.chunk_content.lower().startswith("continu") or "passo" in candidate.chunk_content.lower()
+    def _is_continuation(
+        self, candidate: DomainAggregatedChunk, previous: DomainAggregatedChunk
+    ) -> bool:
+        overlapping = bool(
+            set(candidate.chunk_topic).intersection(previous.chunk_topic)
+        )
+        has_instruction = (
+            candidate.chunk_content.lower().startswith("continu")
+            or "passo" in candidate.chunk_content.lower()
+        )
         return overlapping and has_instruction
 
-    def _merge(self, base: DomainAggregatedChunk, extension: DomainAggregatedChunk) -> DomainAggregatedChunk:
-        base.chunk_content = base.chunk_content.rstrip() + "\n" + extension.chunk_content.lstrip()
-        base.chunk_summary = base.chunk_summary.rstrip(".") + "; " + extension.chunk_summary.lstrip()
+    def _merge(
+        self, base: DomainAggregatedChunk, extension: DomainAggregatedChunk
+    ) -> DomainAggregatedChunk:
+        base.chunk_content = (
+            base.chunk_content.rstrip() + "\n" + extension.chunk_content.lstrip()
+        )
+        base.chunk_summary = (
+            base.chunk_summary.rstrip(".") + "; " + extension.chunk_summary.lstrip()
+        )
         base.chunk_files = list({*base.chunk_files, *extension.chunk_files})
         base.chunk_topic = list({*base.chunk_topic, *extension.chunk_topic})
         return base

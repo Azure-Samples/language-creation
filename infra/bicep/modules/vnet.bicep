@@ -28,7 +28,7 @@ resource managementNSG 'Microsoft.Network/networkSecurityGroups@2020-11-01' = {
           protocol: 'Tcp'
           sourcePortRange: '*'
           destinationPortRange: '22'
-          sourceAddressPrefix: '*' 
+          sourceAddressPrefix: '*'
           destinationAddressPrefix: '*'
           access: 'Allow'
           priority: 1000

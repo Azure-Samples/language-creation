@@ -1,4 +1,5 @@
 """Manual driver for the two-stage indexing pipeline."""
+
 from __future__ import annotations
 
 import argparse
@@ -6,7 +7,7 @@ import asyncio
 from pathlib import Path
 from typing import Iterable
 
-from dotenv import load_dotenv, find_dotenv
+from dotenv import find_dotenv, load_dotenv
 
 from src.config.settings import AppSettings, load_settings  # type: ignore
 from src.ingest_data.indexer import run_two_stage_indexer
@@ -30,13 +31,13 @@ def _collect_pdf_paths(limit: int | None, language: str) -> Iterable[str]:
 def _validate_env(settings: AppSettings) -> list[str]:
     missing: list[str] = []
     if not settings.azure_foundry_key:
-        missing.append('AZURE_FOUNDRY_KEY')
+        missing.append("AZURE_FOUNDRY_KEY")
     if not settings.foundry.foundry_endpoint and not settings.foundry.openai_endpoint:
-        missing.append('AZURE_FOUNDRY_URL/AZURE_OPENAI_ENDPOINT')
+        missing.append("AZURE_FOUNDRY_URL/AZURE_OPENAI_ENDPOINT")
     if not settings.search.endpoint:
-        missing.append('AZURE_SEARCH_ENDPOINT')
+        missing.append("AZURE_SEARCH_ENDPOINT")
     if not settings.foundry.chat_model:
-        missing.append('AZURE_OPENAI_CHAT_MODEL')
+        missing.append("AZURE_OPENAI_CHAT_MODEL")
     return missing
 
 
@@ -49,7 +50,7 @@ async def run(language: str, limit: int | None) -> None:
 
     paths = list(_collect_pdf_paths(limit=limit, language=language))
     if not paths:
-        print('[WARN] No PDFs discovered for indexing.')
+        print("[WARN] No PDFs discovered for indexing.")
         return
 
     # Ensure the Azure AI Search index exists before processing to avoid runtime 404s.
@@ -66,9 +67,15 @@ async def run(language: str, limit: int | None) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run the two-stage indexer over sample PDFs.")
-    parser.add_argument("--limit", type=int, default=None, help="Limit number of files (debug).")
-    parser.add_argument("--language", default="matis", help="Filter PDFs by language token in filename.")
+    parser = argparse.ArgumentParser(
+        description="Run the two-stage indexer over sample PDFs."
+    )
+    parser.add_argument(
+        "--limit", type=int, default=None, help="Limit number of files (debug)."
+    )
+    parser.add_argument(
+        "--language", default="matis", help="Filter PDFs by language token in filename."
+    )
     return parser.parse_args()
 
 

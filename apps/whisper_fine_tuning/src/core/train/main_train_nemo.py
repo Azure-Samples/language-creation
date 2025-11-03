@@ -6,7 +6,6 @@ os.environ.setdefault("NUMBA_CUDA_USE_NVIDIA_BINDING", "1")
 
 import argparse
 import logging
-
 import sys
 from datetime import datetime
 from pathlib import Path

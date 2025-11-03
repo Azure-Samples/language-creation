@@ -83,9 +83,15 @@ Full option lists live in each script’s `--help` output.
 - Checkpoints are written to `output_model_dir/` and can be registered with MLflow or uploaded to Azure.
 
 ## Pre-Commit Hooks
+Install dependencies once, then run the hook suite locally before committing:
 ```
 pip install pre-commit
 pre-commit install
+
+# Format/lint only the files staged for commit
+pre-commit run
+
+# (Optional) check the entire tree
 pre-commit run --all-files
 ```
 Hooks enforce formatting and linting before changes land in version control.

@@ -7,12 +7,13 @@ responsibilities into dedicated pipeline modules.
 
 import sys
 from pathlib import Path
+
 from jinja2 import Template
 
 base = Path(__file__).parent / "data" / "translation"
 ROOT = Path(__file__).resolve().parents[4]
-SRC = ROOT / 'src/backend'
-base = ROOT / 'notebooks/data/translation'
+SRC = ROOT / "src/backend"
+base = ROOT / "notebooks/data/translation"
 
 sys.path.append(str(SRC))
 
@@ -110,7 +111,7 @@ Formato de SAÍDA: LISTA JSON pura (nenhum texto fora do array):
 		"{{ idioma }}": "<enunciado gerado em {{ idioma }}>
 		"fontes_{{ idioma }}": "<conteúdo dos índices consultados>",
 		"sem_fonte": <true|false>,
-		"observacao": "(opcional) breve nota se houver lacunas ou adaptações" 
+		"observacao": "(opcional) breve nota se houver lacunas ou adaptações"
 	}
 ]
 
@@ -204,11 +205,11 @@ ANNOTATION_SYSTEM_PROMPT = (
     "  - Criar `aggregated_topic` curto coerente.\n\n"
     "FASE 5 – SAÍDA ESTRUTURADA\n"
     "Retorne JSON P U R O com: {\n"
-    "  \"pages\": [ {page_number, page_summary, page_full_content, keep} ... ],\n"
-    "  \"initial_chunks\": [ {\n"
+    '  "pages": [ {page_number, page_summary, page_full_content, keep} ... ],\n'
+    '  "initial_chunks": [ {\n'
     "       chunk_id, start_page, end_page, chunk_summary, language_concept, topic, discarded, needs_embedding\n"
     "  } ],\n"
-    "  \"similarity_groups\": [ {\n"
+    '  "similarity_groups": [ {\n'
     "       group_id, members, aggregated_summary, aggregated_topic, language_concept\n"
     "  } ]\n"
     "}\n"

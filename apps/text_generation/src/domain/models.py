@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -29,7 +30,9 @@ class Document(BaseModel):
     file_name: str = Field(..., description="Original file name")
     content: str = Field(..., description="Full extracted text content")
     page_count: int | None = Field(None, description="Total page count, if available")
-    metadata: dict[str, Any] = Field(default_factory=dict, description="Arbitrary metadata map")
+    metadata: dict[str, Any] = Field(
+        default_factory=dict, description="Arbitrary metadata map"
+    )
 
 
 class Chunk(BaseModel):
@@ -49,7 +52,9 @@ class Chunk(BaseModel):
     page_start: int = Field(..., ge=1, description="Starting page number (1-based)")
     page_end: int = Field(..., ge=1, description="Ending page number (inclusive)")
     text: str = Field(..., description="Chunk textual content")
-    explanation: str | None = Field(None, description="Optional explanation or annotation")
+    explanation: str | None = Field(
+        None, description="Optional explanation or annotation"
+    )
 
     @property
     def page_span(self) -> tuple[int, int]:  # convenience helper
@@ -62,14 +67,30 @@ class AggregatedChunk(BaseModel):
 
     chunk_id: str = Field(..., description="Stable identifier (uuid4 hex string)")
     chunk_topic: list[str] = Field(..., description="Instructional taxonomy labels")
-    chunk_files: list[str] = Field(..., description="Source files kept in the aggregation")
-    chunk_summary: str = Field(..., description="Declarative summary of the instruction")
-    chunk_content: str = Field(..., description="Instructional narrative for the language")
-    language: str = Field(..., description="Language identifier to keep rules separated")
+    chunk_files: list[str] = Field(
+        ..., description="Source files kept in the aggregation"
+    )
+    chunk_summary: str = Field(
+        ..., description="Declarative summary of the instruction"
+    )
+    chunk_content: str = Field(
+        ..., description="Instructional narrative for the language"
+    )
+    language: str = Field(
+        ..., description="Language identifier to keep rules separated"
+    )
 
     def ensure_topic_invariants(self) -> None:
         """Normalize topic labels to uppercase tokens from the allowed taxonomy."""
-        allowed = {"SINTAXE", "SEMANTICA", "ORTOGRAFIA", "MORFOLOGIA", "MORFOSINTAXE", "LEXICO", "LEXICOGRAFICA"}
+        allowed = {
+            "SINTAXE",
+            "SEMANTICA",
+            "ORTOGRAFIA",
+            "MORFOLOGIA",
+            "MORFOSINTAXE",
+            "LEXICO",
+            "LEXICOGRAFICA",
+        }
         normalized: list[str] = []
         for label in self.chunk_topic:
             token = label.strip().upper()
@@ -92,7 +113,9 @@ class AggregatedChunk(BaseModel):
             "language": self.language,
         }
 
-    def to_search_document(self, embedding: list[float], index_name: str) -> dict[str, Any]:
+    def to_search_document(
+        self, embedding: list[float], index_name: str
+    ) -> dict[str, Any]:
         """Serialize to Azure AI Search document format."""
         self.ensure_topic_invariants()
         return {
@@ -121,7 +144,9 @@ class IndexRecord(BaseModel):
     chunk_id: str = Field(..., description="Associated chunk id")
     vector: list[float] | None = Field(None, description="Embedding vector")
     text: str = Field(..., description="Text content stored with the vector")
-    metadata: dict[str, Any] = Field(default_factory=dict, description="Additional metadata")
+    metadata: dict[str, Any] = Field(
+        default_factory=dict, description="Additional metadata"
+    )
 
 
 class DialogueLine(BaseModel):
@@ -153,9 +178,15 @@ class EvaluationNote(BaseModel):
     id: str = Field(..., description="Evaluation identifier")
     status: str = Field(..., description="Evaluation status or category")
     comment: str = Field(..., description="Reviewer comment")
-    adjustments: list[str] = Field(default_factory=list, description="Suggested adjustments")
-    consistencia_fonte: int | None = Field(None, description="Consistency score (optional)")
-    confianca_fonetica: int | None = Field(None, description="Phonetic confidence score (optional)")
+    adjustments: list[str] = Field(
+        default_factory=list, description="Suggested adjustments"
+    )
+    consistencia_fonte: int | None = Field(
+        None, description="Consistency score (optional)"
+    )
+    confianca_fonetica: int | None = Field(
+        None, description="Phonetic confidence score (optional)"
+    )
 
 
 class EvaluationReport(BaseModel):
@@ -171,7 +202,9 @@ class EvaluationReport(BaseModel):
     notes: list[EvaluationNote] = Field(..., description="List of evaluation notes")
     recommended_action: str = Field(..., description="Recommended next action")
     global_score: int = Field(..., description="Aggregate numeric score")
-    risks: list[str] = Field(default_factory=list, description="List of identified risks")
+    risks: list[str] = Field(
+        default_factory=list, description="List of identified risks"
+    )
 
     @property
     def average_scores(self) -> dict[str, float]:  # helper for quick analytics
@@ -180,7 +213,10 @@ class EvaluationReport(BaseModel):
         Returns:
             A mapping of metric name to average value (only metrics with >=1 numeric value).
         """
-        metrics: dict[str, list[int]] = {"consistencia_fonte": [], "confianca_fonetica": []}
+        metrics: dict[str, list[int]] = {
+            "consistencia_fonte": [],
+            "confianca_fonetica": [],
+        }
         for note in self.notes:
             if note.consistencia_fonte is not None:
                 metrics["consistencia_fonte"].append(note.consistencia_fonte)
@@ -191,4 +227,3 @@ class EvaluationReport(BaseModel):
             for name, values in metrics.items()
             if values
         }
-

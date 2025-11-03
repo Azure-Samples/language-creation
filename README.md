@@ -294,4 +294,3 @@ Feel free to open issues for missing docs or suggested improvements.
 ---
 
 <sub>Maintained by the community with ❤️. Contributions welcome.</sub>
-
