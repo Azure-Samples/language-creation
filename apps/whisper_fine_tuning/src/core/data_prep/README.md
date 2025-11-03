@@ -53,25 +53,25 @@ Run the data preparation pipeline from the project root to create domain-specifi
 
 **Training Data:**
 ```bash
-python src/core/data_prep/data_prep.py \
-    --source_data_dir data/raw/audios/matis \
-    --output_data_dir data/raw/samples/training \
+python apps/whisper_fine_tuning/src/core/data_prep/main_data_prep.py \
+    --source_data_dir apps/whisper_fine_tuning/data/raw/audios/matis \
+    --output_data_dir apps/whisper_fine_tuning/data/raw/samples/training \
     --domain train
 ```
 
 **Testing Data:**
 ```bash
-python src/core/data_prep/data_prep.py \
-    --source_data_dir data/raw/audios/matis \
-    --output_data_dir data/raw/samples/testing \
+python apps/whisper_fine_tuning/src/core/data_prep/main_data_prep.py \
+    --source_data_dir apps/whisper_fine_tuning/data/raw/audios/matis \
+    --output_data_dir apps/whisper_fine_tuning/data/raw/samples/testing \
     --domain test
 ```
 
 **Evaluation Data:**
 ```bash
-python src/core/data_prep/data_prep.py \
-    --source_data_dir data/raw/audios/matis \
-    --output_data_dir data/raw/samples/evaluation \
+python apps/whisper_fine_tuning/src/core/data_prep/main_data_prep.py \
+    --source_data_dir apps/whisper_fine_tuning/data/raw/audios/matis \
+    --output_data_dir apps/whisper_fine_tuning/data/raw/samples/evaluation \
     --domain evaluation
 ```
 
@@ -81,7 +81,7 @@ python src/core/data_prep/data_prep.py \
 After preparing your datasets, run the complete pipeline locally:
 
 ```bash
-python src/core/data_prep/main_silver_data_prep.py --train_datasets data/raw/samples/training --eval_datasets data/raw/samples/evaluation --test_datasets data/raw/samples/testing
+python apps/whisper_fine_tuning/src/core/data_prep/main_silver_data_prep.py --train_datasets apps/whisper_fine_tuning/data/raw/samples/training --eval_datasets apps/whisper_fine_tuning/data/raw/samples/evaluation --test_datasets apps/whisper_fine_tuning/data/raw/samples/testing
 ```
 
 This command will use the prepared datasets for the complete Whisper fine-tuning workflow.

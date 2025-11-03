@@ -30,13 +30,16 @@ core/train/
    ```
 2. Launch training with the primary CLI:
    ```bash
-   python src/core/train/main_train.py \
+   python apps/whisper_fine_tuning/src/core/train/main_train.py \
      --model_name openai/whisper-large-v2 \
-     --dataset data/silver/dataset \
+     --dataset apps/whisper_fine_tuning/data/silver/dataset \
      --output_dir output_model_dir \
      --apply_lora True
    ```
 3. Monitor MLflow for run metadata, metrics, and artifacts.
+
+
+- All console and logging output will be saved as an MLflow artifact (`training_console.log`).
 
 ## CLI Overview (`main_train.py`)
 - `--model_name`: Hugging Face identifier for the base Whisper model.
