@@ -19,7 +19,7 @@ from transformers import (
     Seq2SeqTrainingArguments,
 )
 
-from apps.whisper_fine_tuning.src.core.train.core.config import ModelLoraConfig, TrainingArgsConfig
+from config import ModelLoraConfig, TrainingArgsConfig
 
 log_file = "training_console.log"
 # Redirect stdout and stderr

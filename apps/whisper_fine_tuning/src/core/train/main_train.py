@@ -16,13 +16,15 @@ from transformers import (
 )
 
 # Fix the path to point to the repository root where 'src' directory is located
-repo_root = os.path.join(os.path.dirname(__file__), "..", "..")
-sys.path.insert(0, repo_root)
+from pathlib import Path
+APP_ROOT = Path(__file__).resolve().parents[3]  # …/language-creation/apps/whisper_fine_tuning
+if str(APP_ROOT) not in sys.path:
+    sys.path.insert(0, str(APP_ROOT))
+print(sys.path)
 
-
-from apps.whisper_fine_tuning.src.core.train.core.config import ModelLoraConfig, TrainingArgsConfig
+from config import ModelLoraConfig, TrainingArgsConfig
 from src.core.data_prep.load_data import DataCollatorSpeechSeq2SeqWithPadding
-from apps.whisper_fine_tuning.src.core.train.core.train import Trainer
+from train import Trainer
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -30,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 def main():
+    print("Starting main training script...")
     parser = argparse.ArgumentParser(
         description="fine-tuning script for whisper models of various sizes."
     )
@@ -49,7 +52,7 @@ def main():
     parser.add_argument(
         "--language",
         type=str,
-        default="Hindi",
+        default="",
         help="language the model is being adapted to in camel case.",
     )
     parser.add_argument(

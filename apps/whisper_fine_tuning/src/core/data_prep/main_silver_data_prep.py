@@ -157,7 +157,7 @@ def main():
     logger.info("DATASET PREPARATION IN PROGRESS...")
     raw_dataset = data_prep.prepare()
 
-    save_path = "./data/silver/dataset"
+    save_path = "apps/whisper_fine_tuning/data/silver/dataset"
     raw_dataset.save_to_disk(save_path)
     logger.info(f"Dataset saved locally at {save_path}.")
 
