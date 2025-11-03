@@ -197,7 +197,7 @@ def main():
             data_collator=data_collator,
         )
     except Exception as e:
-        logger.error(f"erro durante o treinamento: {e}", exc_info=True)
+        logger.error(f"error during training: {e}", exc_info=True)
 
 
 if __name__ == "__main__":
