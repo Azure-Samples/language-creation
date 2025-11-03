@@ -1,0 +1,16 @@
+$schema: https://azuremlschemas.azureedge.net/latest/commandJob.schema.json
+command: >
+  python deployment/job_train.py --dataset ./data/dataset_silver
+code: ../src/core
+environment: azureml:whisper-fine-tuning:1
+#compute: azureml:xxA100
+display_name: whisper-fine-tuning-job
+description: Fine-tune Whisper model using job.py
+experiment_name: whisper-fine-tuning-exp
+resources:
+  instance_type: Standard_NC24ads_A100_v4
+  instance_count: 1
+outputs:
+  output_dir:
+    mode: rw_mount
+    path: azureml://datastores/workspaceblobstore/paths/whisper-fine-tuning-output/§
