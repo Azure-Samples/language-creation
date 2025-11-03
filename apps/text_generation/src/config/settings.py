@@ -64,7 +64,7 @@ class AzureSearchSettings(BaseSettings):
     )
     azure_search_key: str = Field(default_factory=lambda: os.getenv("AZURE_AI_SEARCH_KEY", ""))
     embedding_vectorizer_endpoint: str = Field(
-        default_factory=lambda: os.getenv("AZURE_OPENAI_ENDPOINT", "")
+        default_factory=lambda: os.getenv("AZURE_OPENAI_EMBEDDING_ENDPOINT", "")
     )
     embedding_vectorizer_model: str = Field(
         default_factory=lambda: os.getenv("AZURE_OPENAI_EMBEDDING_MODEL", "")

@@ -6,6 +6,7 @@ https://learn.microsoft.com/en-us/azure/ai-foundry/how-to/fine-tune-serverless?t
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import random
@@ -16,11 +17,20 @@ from datetime import datetime
 from importlib import util as importlib_util
 from pathlib import Path
 from string import Template
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Coroutine, Dict, Iterable, List, Optional, Sequence, Tuple, TypeVar
 
 from azure.identity import DefaultAzureCredential
+from azure.ai.ml import MLClient as _MLClient  # type: ignore[import]
+from azure.ai.ml.constants import AssetTypes as _AssetTypes  # type: ignore[import]
+from azure.ai.ml.entities import Data as _Data  # type: ignore[import]
+from azure.ai.ml.finetuning import (  # type: ignore[import]
+	FineTuningTaskType as _FineTuningTaskType,
+	create_finetuning_job as _create_finetuning_job,
+)
 
 from src import logger
+from src.config.settings import load_settings
+from src.ingest_data.repositories import CosmosTranslationRepository
 
 MLClient = None  # type: ignore[assignment]
 AssetTypes = None  # type: ignore[assignment]
@@ -28,20 +38,11 @@ Data = None  # type: ignore[assignment]
 FineTuningTaskType = None  # type: ignore[assignment]
 create_finetuning_job = None  # type: ignore[assignment]
 
-if importlib_util.find_spec("azure.ai.ml") is not None:  # pragma: no cover - optional dependency
-	from azure.ai.ml import MLClient as _MLClient  # type: ignore[import]
-	from azure.ai.ml.constants import AssetTypes as _AssetTypes  # type: ignore[import]
-	from azure.ai.ml.entities import Data as _Data  # type: ignore[import]
-	from azure.ai.ml.finetuning import (  # type: ignore[import]
-		FineTuningTaskType as _FineTuningTaskType,
-		create_finetuning_job as _create_finetuning_job,
-	)
-
-	MLClient = _MLClient
-	AssetTypes = _AssetTypes
-	Data = _Data
-	FineTuningTaskType = _FineTuningTaskType
-	create_finetuning_job = _create_finetuning_job
+MLClient = _MLClient
+AssetTypes = _AssetTypes
+Data = _Data
+FineTuningTaskType = _FineTuningTaskType
+create_finetuning_job = _create_finetuning_job
 
 
 LOGGER = logger
@@ -53,6 +54,51 @@ TRANSLATIONS_OUTPUT_DIR = THIS_DIR / "artifacts"
 TRANSLATIONS_OUTPUT_DIR.mkdir(exist_ok=True, parents=True)
 
 PROMPT_CACHE: Optional[Tuple[Template, str, str]] = None
+
+
+T = TypeVar("T")
+
+
+def _run_async(factory: Callable[[], Coroutine[Any, Any, T]]) -> T:
+	coro = factory()
+	try:
+		return asyncio.run(coro)
+	except RuntimeError as exc:
+		coro.close()
+		if "running event loop" not in str(exc).lower():
+			raise
+		loop = asyncio.new_event_loop()
+		try:
+			asyncio.set_event_loop(loop)
+			return loop.run_until_complete(factory())
+		finally:
+			asyncio.set_event_loop(None)
+			loop.close()
+
+
+async def _load_transliterations_from_cosmos(language: str) -> Optional[List[Dict[str, Any]]]:
+	settings = load_settings()
+	repository = CosmosTranslationRepository(settings, language)
+	if not repository.enabled:
+		return None
+	try:
+		results = await repository.list_results()
+	except Exception as exc:  # pragma: no cover - depends on Cosmos availability
+		LOGGER.warning("Failed to load transliterations from Cosmos language=%s: %s", language, exc)
+		return None
+	finally:
+		await repository.close()
+	return results
+
+
+def _load_transliteration_results_from_disk(language: str) -> List[Dict[str, Any]]:
+	bundle_path = TRANSLITERATIONS_DIR / "transliterations_all.json"
+	if not bundle_path.exists():
+		raise FileNotFoundError(f"Transliteration bundle not found: {bundle_path}")
+	with open(bundle_path, "r", encoding="utf-8") as handle:
+		payload = json.load(handle)
+	language_token = (language or "").lower()
+	return [item for item in payload if str(item.get("idioma", "")).lower() == language_token]
 
 
 @dataclass(frozen=True)
@@ -113,6 +159,7 @@ class FineTuningConfig:
 			or os.getenv("AZURE_AI_PROJECT_NAME")
 			or os.getenv("AZURE_PROJECT_NAME")
 		)
+
 		if not subscription_id or not resource_group or not workspace_name:
 			raise RuntimeError(
 				"Azure ML configuration missing. Set AZURE_ML_SUBSCRIPTION_ID, AZURE_ML_RESOURCE_GROUP, and AZURE_ML_WORKSPACE_NAME."
@@ -132,6 +179,7 @@ class FineTuningConfig:
 		dataset_version = datetime.utcnow().strftime("%Y%m%d%H%M%S")
 
 		validation_split_env = os.getenv("AZURE_ML_VALIDATION_SPLIT")
+
 		try:
 			validation_split = float(validation_split_env) if validation_split_env else 0.1
 		except ValueError:
@@ -225,20 +273,30 @@ def _user_prompt(source_language: str, target_language: str, text: str) -> str:
 
 
 def _load_transliteration_results(language: str) -> List[Dict[str, Any]]:
-	bundle_path = TRANSLITERATIONS_DIR / "transliterations_all.json"
-	if not bundle_path.exists():
-		raise FileNotFoundError(f"Transliteration bundle not found: {bundle_path}")
-	with open(bundle_path, "r", encoding="utf-8") as handle:
-		payload = json.load(handle)
-	language_token = (language or "").lower()
-	return [item for item in payload if str(item.get("idioma", "")).lower() == language_token]
+	def _factory() -> Coroutine[Any, Any, Optional[List[Dict[str, Any]]]]:
+		return _load_transliterations_from_cosmos(language)
+
+	try:
+		cosmos_results = _run_async(_factory)
+	except Exception as exc:  # pragma: no cover - defensive guard
+		LOGGER.debug("Cosmos lookup failed for language=%s, falling back to disk: %s", language, exc)
+		cosmos_results = None
+
+	if cosmos_results is not None:
+		if not cosmos_results:
+			LOGGER.info("No Cosmos transliterations available for language=%s", language)
+		return cosmos_results
+
+	LOGGER.debug("Cosmos transliterations unavailable for language=%s; reading local bundle", language)
+	return _load_transliteration_results_from_disk(language)
 
 
 def _collect_examples(results: Sequence[Dict[str, Any]], language: str) -> List[FineTuningExample]:
 	examples: List[FineTuningExample] = []
 	target_code, target_alias = _resolve_language_tokens(language)
 	for result in results:
-		if str(result.get("status", "")).lower() != "aceito":
+		accepted_flag = bool(result.get("aceito", False))
+		if not accepted_flag:
 			continue
 		dialogue = result.get("dialogo") if isinstance(result, dict) else None
 		transliteration = result.get("transliteracao") if isinstance(result, dict) else None
@@ -438,19 +496,25 @@ def _submit_job(language: str, config: FineTuningConfig, dataset: FineTuningData
 
 		job = create_finetuning_job(**job_kwargs)
 		created_job = workspace_client.jobs.create_or_update(job)
-		job_details = workspace_client.jobs.get(created_job.name)
+		created_job_name = getattr(created_job, "name", None)
+		if not isinstance(created_job_name, str) or not created_job_name:
+			raise RuntimeError("Fine-tuning job returned without a valid name.")
+		job_details = workspace_client.jobs.get(created_job_name)
 
 		status = getattr(job_details, "status", getattr(created_job, "status", "unknown")) or "unknown"
-		outputs = getattr(created_job, "outputs", {}) if hasattr(created_job, "outputs") else {}
+		outputs_obj = getattr(created_job, "outputs", None)
+		outputs = outputs_obj if isinstance(outputs_obj, dict) else {}
 		registered = outputs.get("registered_model") if isinstance(outputs, dict) else None
 		model_name = getattr(registered, "name", "") if registered else ""
-		if not model_name and hasattr(job_details, "outputs"):
-			registered_details = job_details.outputs.get("registered_model") if isinstance(job_details.outputs, dict) else None
+		if not model_name:
+			job_outputs_obj = getattr(job_details, "outputs", None)
+			job_outputs = job_outputs_obj if isinstance(job_outputs_obj, dict) else None
+			registered_details = job_outputs.get("registered_model") if isinstance(job_outputs, dict) else None
 			if registered_details:
 				model_name = getattr(registered_details, "name", "") or getattr(registered_details, "asset_name", "")
 
 		summary = FineTuningJobSummary(
-			job_name=created_job.name,
+			job_name=created_job_name,
 			display_name=getattr(created_job, "display_name", display_name) or display_name,
 			status=status,
 			output_model_name=model_name or output_prefix,
@@ -487,7 +551,11 @@ def _persist_summary(summary: FineTuningJobSummary) -> Path:
 
 
 def run(language: str) -> Optional[FineTuningJobSummary]:
+	from src.pipelines.translate.ft_dataset_creator import create_fine_tuning_dataset
+
 	config = FineTuningConfig.from_env()
+	dataset_path = create_fine_tuning_dataset(language)
+	LOGGER.info("Static prompt dataset generated at %s", dataset_path)
 	results = _load_transliteration_results(language)
 	dataset = _prepare_datasets(language, results, config)
 	summary = _submit_job(language, config, dataset)
@@ -496,7 +564,7 @@ def run(language: str) -> Optional[FineTuningJobSummary]:
 	return summary
 
 
-def main(language: str = "matis") -> None:  # pragma: no cover
+def main(language: str = "matses") -> None:  # pragma: no cover
 	summary = run(language)
 	if summary:
 		LOGGER.info(

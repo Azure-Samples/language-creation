@@ -106,8 +106,10 @@ class AzureAISearchTool:
             output = []
             for result in results:
                 try:
+                    raw_chunk_id = result.get("chunk_reference") or result.get("chunk_id", None)
                     output.append({
-                        "chunk_id": result.get("chunk_id", None),
+                        "chunk_id": raw_chunk_id,
+                        "search_document_id": result.get("chunk_id", None),
                         "chunk_topic": result.get("chunk_topic", None),
                         "chunk_summary": result.get("chunk_summary", None),
                         "chunk_content": result.get("chunk_content", None)

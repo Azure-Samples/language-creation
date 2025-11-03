@@ -15,7 +15,7 @@ class IndexerResult:
     chunks_indexed: int
 
 
-def run_indexer(*, pdf_paths: Iterable[str], language: str) -> IndexerResult:
+def run_indexer(*, pdf_paths: Iterable[str], language: str = "matses") -> IndexerResult:
     settings = load_settings()
     paths = list(pdf_paths)[:1]
     chunks = run_two_stage_indexer(settings, paths, language=language)

@@ -179,6 +179,29 @@ module storageAccount './modules/blob.bicep' = {
   }
 }
 
+module azureMlWorkspace './modules/azureml.bicep' = {
+  name: 'deployAzureMlWorkspace'
+  scope: javariRG
+  params: {
+    workspaceName: 'v-javari-ml'
+    location: location
+    environment: environment
+    tags: {
+      project: 'ValeJavari'
+      keyVaultReference: keyVault.name
+      subscriptionId: subscriptionId
+    }
+    friendlyName: 'Vale Javari Machine Learning'
+    workspaceDescription: 'Central workspace for Vale Javari fine-tuning workloads.'
+    storageAccountId: storageAccount.outputs.storageAccountId
+    keyVaultId: keyVault.id
+    logAnalyticsResourceId: logAnalyticsModule.outputs.workspaceId
+    applicationInsightsName: 'v-javari-ml-ai'
+    applicationInsightsLocation: location
+    containerRegistryId: acrModule.outputs.acrId
+  }
+}
+
 module openAiModule './modules/aoai.bicep' = {
   name: 'deployAzureOpenAI'
   scope: javariRG
