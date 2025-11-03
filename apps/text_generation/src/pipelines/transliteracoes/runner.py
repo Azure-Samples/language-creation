@@ -925,7 +925,7 @@ def _load_dialogues() -> List[Dict[str, Any]]:
         return []
 
 
-async def main(idioma: str = "matis") -> None:  # pragma: no cover
+async def main(idioma: str = "matses") -> None:  # pragma: no cover
     """Ponto de entrada para execução manual, permitindo avaliar o impacto do pipeline sobre um idioma específico."""
     await run_pipeline(idioma)
 

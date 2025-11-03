@@ -75,6 +75,12 @@ class SearchIndexService:
                 sortable=True,
             ),
             SearchField(
+                name="chunk_reference",
+                type=SearchFieldDataType.String,
+                filterable=True,
+                retrievable=True,
+            ),
+            SearchField(
                 name="chunk_topic",
                 type=SearchFieldDataType.Collection(SearchFieldDataType.String),
                 searchable=True,

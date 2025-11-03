@@ -2,8 +2,6 @@ import sys
 from pathlib import Path
 from jinja2 import Template
 
-from semantic_kernel.kernel_pydantic import KernelBaseModel
-
 base = Path(__file__).parent / "data" / "translation"
 ROOT = Path(__file__).resolve().parents[4]
 SRC = ROOT / 'src/backend'

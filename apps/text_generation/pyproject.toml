@@ -3,7 +3,8 @@ name = "text-generation"
 version = "0.1.0"
 description = ""
 authors = [
-    {name = "Ricardo Cataldi",email = "rcataldi@microsoft.com"}
+    {name = "Ricardo Cataldi",email = "rcataldi@microsoft.com"},
+    {name = "Karina Assini Andreata",email = "karinaa@microsoft.com"}
 ]
 
 readme = "README.md"

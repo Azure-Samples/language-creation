@@ -1,3 +1,4 @@
+import re
 import sys
 from pathlib import Path
 from typing import Iterable, List
@@ -127,3 +128,32 @@ async def test_two_stage_indexer_orchestrates(tmp_path: Path, monkeypatch: pytes
     assert result[0].chunk_id == "x"
     assert repository.saved
     assert vector_indexer.indexed
+
+
+def test_to_search_document_normalizes_key() -> None:
+    chunk = AggregatedChunk(
+        chunk_id="abc:def:ghi",
+        chunk_topic=["semantica"],
+        chunk_files=["doc.pdf"],
+        chunk_summary="Resumo",
+        chunk_content="Conteudo",
+        language="matis",
+    )
+    document = chunk.to_search_document([0.0, 1.0], "index")
+    assert document["chunk_reference"] == "abc:def:ghi"
+    assert document["chunk_id"] != chunk.chunk_id
+    assert re.fullmatch(r"[0-9A-Za-z_.-]+", document["chunk_id"]) is not None
+
+
+def test_to_search_document_preserves_safe_id() -> None:
+    chunk = AggregatedChunk(
+        chunk_id="safe-token",
+        chunk_topic=["semantica"],
+        chunk_files=["doc.pdf"],
+        chunk_summary="Resumo",
+        chunk_content="Conteudo",
+        language="matis",
+    )
+    document = chunk.to_search_document([0.0], "index")
+    assert document["chunk_id"] == "safe-token"
+    assert document["chunk_reference"] == "safe-token"

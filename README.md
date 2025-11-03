@@ -163,6 +163,29 @@ Artifacts accumulate in `transliterations/` with versioned naming (`transliterat
 
 ---
 
+> **Fine-tuning prerequisite:** Before running the translation fine-tuning runner, enable managed identity access for the workspace system datastores so dataset uploads succeed:
+>
+> ```pwsh
+> az ml workspace update --resource-group <resource-group> --name <workspace-name> --system-datastores-auth-mode identity
+> ```
+>
+> Replace `<resource-group>` and `<workspace-name>` with your values. The flag is currently in preview; rerun the command after recreating the workspace.
+>
+> After enabling identity mode, grant the workspace’s managed identity access to the backing storage account so dataset uploads succeed:
+>
+> ```pwsh
+> $workspaceId = "/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.MachineLearningServices/workspaces/<workspace-name>"
+> $principal = (az resource show --ids $workspaceId --query identity.principalId -o tsv)
+> $storageScope = "/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Storage/storageAccounts/<storage-account>"
+> az role assignment create --assignee $principal --role "Storage Blob Data Contributor" --scope $storageScope
+> az role assignment create --assignee $principal --role "Storage Blob Data Owner" --scope $storageScope
+> az role assignment create --assignee-object-id (az ad signed-in-user show --query id -o tsv) --role "Storage Blob Data Contributor" --scope $storageScope
+> ```
+>
+> Swap in your identifiers; wait for RBAC propagation (typically < 1 minute) before retrying fine-tuning. If you run the fine-tuning script locally, grant your signed-in user at least contributor rights as shown above so uploads succeed with `DefaultAzureCredential`.
+
+---
+
 ## 🧪 Testing
 
 ```pwsh
@@ -175,6 +198,7 @@ Add new tests under `apps/text_generation/src/tests/` following the existing sty
 ---
 
 ## 🗂️ Data & Logs
+
 | Location | Purpose |
 |----------|---------|
 | `transliterations/*.json` | Generated intermediate & final outputs |
@@ -186,9 +210,11 @@ Consider exporting curated datasets to Blob Storage via `blob.py` utilities for 
 ---
 
 ## 🏗️ Infrastructure as Code
+
 Two parallel stacks are provided; pick one per deployment to avoid drift:
 
 ### Bicep (Primary)
+
 `infra/bicep/main.bicep` composes modules under `infra/bicep/modules/`.
 
 Deploy (example):
@@ -201,6 +227,7 @@ az deployment group create -g $rg -f infra/bicep/main.bicep -p environment=dev
 ```
 
 ### Terraform (Alternative)
+
 In `infra/terraform/`:
 
 ```pwsh
@@ -215,6 +242,7 @@ terraform apply tfplan
 ---
 
 ## 🔐 Security & Compliance
+
 * Never commit secrets—use Azure Key Vault + `DefaultAzureCredential`.
 * Enable audit logging on Storage & OpenAI usage.
 * Consider content filtering / abuse monitoring for generated text.
@@ -223,6 +251,7 @@ terraform apply tfplan
 ---
 
 ## 🧭 Development Guidelines
+
 * Keep functions pure (no network / disk inside core logic where feasible).
 * Dataclasses for domain objects; serialize via helper functions.
 * Adopt “treatment” pattern for any experiment with prompt variants or temperature changes.
@@ -232,6 +261,7 @@ terraform apply tfplan
 ---
 
 ## 🗺️ Roadmap (Indicative)
+
 | Phase | Focus |
 |-------|-------|
 | 1 | Solidify text generation + transliteration evaluation loop |
@@ -243,6 +273,7 @@ terraform apply tfplan
 ---
 
 ## 🤝 Contributing
+
 1. Fork & branch from `main` (naming: `feature/<slug>` or `fix/<slug>`)
 2. Keep commits focused & descriptive
 3. Add / update tests for behavioral changes
@@ -254,11 +285,13 @@ See `CONTRIBUTING.md` for fuller guidance (if present / to be expanded).
 ---
 
 ## 📝 License
+
 This project is licensed under the terms of the MIT License. See `LICENSE.md`.
 
 ---
 
 ## 🙋 FAQ (Quick Picks)
+
 | Question | Answer |
 |----------|--------|
 | Why both Bicep & Terraform? | Demonstrates equivalent IaC approaches—choose one to avoid drift. |
@@ -269,6 +302,7 @@ This project is licensed under the terms of the MIT License. See `LICENSE.md`.
 ---
 
 ## 🔍 Troubleshooting
+
 | Symptom | Likely Cause | Fix |
 |---------|--------------|-----|
 | Credential error | Not logged into Azure CLI | `az login` then retry |
@@ -279,19 +313,21 @@ This project is licensed under the terms of the MIT License. See `LICENSE.md`.
 ---
 
 ## 📚 Additional Resources
-* Azure OpenAI: https://learn.microsoft.com/azure/ai-services/openai/
-* Bicep Docs: https://learn.microsoft.com/azure/azure-resource-manager/bicep/
-* Azure SDK for Python: https://learn.microsoft.com/azure/developer/python/
-* Responsible AI: https://learn.microsoft.com/azure/ai-services/openai/overview#responsible-use
+
+* [Azure OpenAI](https://learn.microsoft.com/azure/ai-services/openai/)
+* [Bicep documentation](https://learn.microsoft.com/azure/azure-resource-manager/bicep/)
+* [Azure SDK for Python](https://learn.microsoft.com/azure/developer/python/)
+* [Responsible AI guidance](https://learn.microsoft.com/azure/ai-services/openai/overview#responsible-use)
 
 ---
 
 ### ✅ Summary
+
 You now have the scaffolding to ingest, generate, evaluate, and iterate on low‑resource language artefacts with reproducible infrastructure. Extend by adding domain models, refining evaluation metrics, or integrating retrieval augmentation.
 
 Feel free to open issues for missing docs or suggested improvements.
 
 ---
 
-<sub>Maintained by the community with ❤️. Contributions welcome.</sub>
+Maintained by the community with ❤️. Contributions welcome.
 
