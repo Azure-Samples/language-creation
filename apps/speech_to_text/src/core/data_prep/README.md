@@ -53,25 +53,25 @@ Run the data preparation pipeline from the project root to create domain-specifi
 
 **Training Data:**
 ```bash
-python apps/whisper_fine_tuning/src/core/data_prep/main_data_prep.py \
-    --source_data_dir apps/whisper_fine_tuning/data/raw/audios/matis \
-    --output_data_dir apps/whisper_fine_tuning/data/raw/samples/training \
+python apps/speech_to_text/src/core/data_prep/main_data_prep.py \
+    --source_data_dir apps/speech_to_text/data/raw/audios/matis \
+    --output_data_dir apps/speech_to_text/data/raw/samples/training \
     --domain train
 ```
 
 **Testing Data:**
 ```bash
-python apps/whisper_fine_tuning/src/core/data_prep/main_data_prep.py \
-    --source_data_dir apps/whisper_fine_tuning/data/raw/audios/matis \
-    --output_data_dir apps/whisper_fine_tuning/data/raw/samples/testing \
+python apps/speech_to_text/src/core/data_prep/main_data_prep.py \
+    --source_data_dir apps/speech_to_text/data/raw/audios/matis \
+    --output_data_dir apps/speech_to_text/data/raw/samples/testing \
     --domain test
 ```
 
 **Evaluation Data:**
 ```bash
-python apps/whisper_fine_tuning/src/core/data_prep/main_data_prep.py \
-    --source_data_dir apps/whisper_fine_tuning/data/raw/audios/matis \
-    --output_data_dir apps/whisper_fine_tuning/data/raw/samples/evaluation \
+python apps/speech_to_text/src/core/data_prep/main_data_prep.py \
+    --source_data_dir apps/speech_to_text/data/raw/audios/matis \
+    --output_data_dir apps/speech_to_text/data/raw/samples/evaluation \
     --domain evaluation
 ```
 
@@ -81,7 +81,7 @@ python apps/whisper_fine_tuning/src/core/data_prep/main_data_prep.py \
 After preparing your datasets, run the complete pipeline locally:
 
 ```bash
-python apps/whisper_fine_tuning/src/core/data_prep/main_silver_data_prep.py --train_datasets apps/whisper_fine_tuning/data/raw/samples/training --eval_datasets apps/whisper_fine_tuning/data/raw/samples/evaluation --test_datasets apps/whisper_fine_tuning/data/raw/samples/testing
+python apps/speech_to_text/src/core/data_prep/main_silver_data_prep.py --train_datasets apps/speech_to_text/data/raw/samples/training --eval_datasets apps/speech_to_text/data/raw/samples/evaluation --test_datasets apps/speech_to_text/data/raw/samples/testing
 ```
 
 This command will use the prepared datasets for the complete Whisper fine-tuning workflow.
