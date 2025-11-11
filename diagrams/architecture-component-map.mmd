@@ -1,0 +1,21 @@
+flowchart LR
+  A[Ingestion Layer\nPDF/Text Chunking\nDialogue Assembly] --> B[Transliteration Engine\nPrompt Templates + Treatments]
+  B --> C[Evaluation & Scoring\nConsistency + Semantic]
+  C --> D[Enrichment Layer\nMorphology + Glosses]
+  D --> E[Fine-Tuning Pipelines\nWhisper ASR / Translation / Speech]
+  E --> F[Synthesized Outputs]
+  C -->|Accepted Artefacts| G[(Blob Artefact Store)]
+  B -->|Candidates| G
+  D -->|Corpus| G
+  G --> H[Feedback / Annotation]
+  H --> C
+  subgraph Azure Resources
+    AOAI[Azure OpenAI]
+    ASR[Azure Speech]
+    Blob[Blob Storage]
+    Search[AI Search (future)]
+  end
+  AOAI -.-> B
+  ASR -.-> E
+  Blob -.-> G
+  Search -.-> D

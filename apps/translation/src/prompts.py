@@ -130,7 +130,7 @@ PROMPT_MATIS = """
     "portugues": "Digite ou diga seu CPF",  
     "matis": "Min CPF dadawata apadermen ikkin CPF numero Txuita"  
   },  
-  {  
+  {
     "portugues": "Não sei meu CPF",  
     "matis": "Nukun CPF tanawamen ëmbi"  
   },  

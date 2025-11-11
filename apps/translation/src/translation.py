@@ -16,7 +16,7 @@ from azure.core.exceptions import HttpResponseError
 from azure.identity import DefaultAzureCredential
 
 from src import logger
-from src.prompts import BASE_PROMPT, PROMPT_MATSES, PROMPT_MATIS
+from src.prompts import BASE_PROMPT, PROMPT_MATSES, PROMPT_MATIS  #type: ignore
 
 
 def _to_int(value: str | None, default: int) -> int:

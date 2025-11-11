@@ -1,0 +1,17 @@
+flowchart TD
+  R[Raw Audio + Notes] --> ING[Ingestion & Chunking]
+  ING --> DIA[Dialogue Units]
+  DIA --> TRN[Transliteration Generation]
+  TRN --> EVA[Evaluation & Scoring]
+  EVA -->|Accepted| CORP[Synthetic Corpus]
+  EVA -->|Rejected| REJ[Discard / Log]
+  CORP --> ENR[Semantic & Morphosyntactic Enrichment]
+  ENR --> FT[Fine-Tuning Prep]
+  FT --> ASR[ASR Model (Whisper/Azure Speech)]
+  ASR --> TRS[Stable Transcriptions]
+  TRS --> TLP[Translation Pipeline]
+  TLP --> SYN[Speech Synthesis (SSML)]
+  SYN --> HREV[Human Review]
+  HREV --> EVA
+  HREV --> ENR
+  CORP --> MET[(Metrics & Lineage)]
