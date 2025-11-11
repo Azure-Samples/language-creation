@@ -551,7 +551,7 @@ def _persist_summary(summary: FineTuningJobSummary) -> Path:
 
 
 def run(language: str) -> Optional[FineTuningJobSummary]:
-	from src.pipelines.translate.ft_dataset_creator import create_fine_tuning_dataset
+	from src.pipelines.fine_tune_text.ft_dataset_creator import create_fine_tuning_dataset
 
 	config = FineTuningConfig.from_env()
 	dataset_path = create_fine_tuning_dataset(language)

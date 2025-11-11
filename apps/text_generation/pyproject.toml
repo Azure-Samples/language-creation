@@ -29,6 +29,8 @@ dependencies = [
     "psutil>=7.0.0,<8.0.0",
     "uvicorn>=0.35.0,<0.36.0",
     "python-multipart>=0.0.20,<0.1.0",
+    "pandas>=2.3.3",
+    "xlrd>=2.0.2",
 ]
 
 [project.urls]

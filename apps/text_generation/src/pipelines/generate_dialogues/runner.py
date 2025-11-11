@@ -17,6 +17,7 @@ from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
 from semantic_kernel.contents import AuthorRole, ChatHistory, ChatMessageContent
 from semantic_kernel.functions.kernel_arguments import KernelArguments
 
+from src import logger
 from src.ingest_data.retrieve import AzureAISearchTool, PDFLoader
 from src.prompts import BASE_PROMPT_TEMPLATE, DIALOGUE_AGENT_PROMPT_TEMPLATE, render_prompt
 
@@ -24,10 +25,6 @@ load_dotenv(find_dotenv())
 
 ROOT = Path(__file__).resolve().parents[4]
 SRC = ROOT / "text_generation" / "src"
-
-LOG_LEVEL = getattr(logging, os.getenv("DIALOGUE_LOG_LEVEL", "INFO").upper(), logging.INFO)
-logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-logger = logging.getLogger("dialogue_generation")
 
 
 def build_kernel() -> sk.Kernel:

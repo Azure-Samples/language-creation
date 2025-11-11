@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import base64
-import os
-from dataclasses import dataclass
 from functools import lru_cache
 from typing import Optional
 
@@ -14,22 +12,8 @@ import azure.cognitiveservices.speech as speechsdk
 from azure.identity import DefaultAzureCredential
 
 from src import logger
-
-
-_FORMAT_MAP: dict[str, speechsdk.SpeechSynthesisOutputFormat] = {
-	"audio-24khz-48kbitrate-mono-mp3": speechsdk.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3,
-	"riff-16khz-16bit-mono-pcm": speechsdk.SpeechSynthesisOutputFormat.Riff16Khz16BitMonoPcm,
-	"audio-16khz-32kbitrate-mono-mp3": speechsdk.SpeechSynthesisOutputFormat.Audio16Khz32KBitRateMonoMp3,
-	"riff-24khz-16bit-mono-pcm": speechsdk.SpeechSynthesisOutputFormat.Riff24Khz16BitMonoPcm,
-	"riff-48khz-16bit-mono-pcm": speechsdk.SpeechSynthesisOutputFormat.Riff48Khz16BitMonoPcm
-}
-
-_LANGUAGE_LEXICON_RESOURCES: dict[str, tuple[str, str]] = {
-	"mtr": ("src.resources.lexicon", "matses.pls"),
-	"matses": ("src.resources.lexicon", "matses.pls"),
-	"mtq": ("src.resources.lexicon", "matis.pls"),
-	"matis": ("src.resources.lexicon", "matis.pls"),
-}
+from src.utils import FORMAT_MAP, LANGUAGE_LEXICON_RESOURCES  # type: ignore[import]
+from src.schemas import SynthesisConfig, SynthesisParameters, SynthesisResult
 
 
 @lru_cache(maxsize=None)
@@ -51,7 +35,7 @@ def _apply_language_lexicon(
 ) -> None:
 	if not language:
 		return
-	spec = _LANGUAGE_LEXICON_RESOURCES.get(language)
+	spec = LANGUAGE_LEXICON_RESOURCES.get(language)
 	if not spec:
 		return
 	package, filename = spec
@@ -78,50 +62,6 @@ def _apply_language_lexicon(
 	paths.append(lexicon_path)
 	speech_config.set_property(property_id, ";".join(paths))
 	logger.debug("Registered lexicon %s for language %s", lexicon_path, language)
-
-
-@dataclass(frozen=True)
-class SynthesisConfig:
-	"""Configuration for Azure Speech synthetisation."""
-
-	region: str
-	voice: str
-	audio_format: str
-	key: Optional[str]
-
-	@classmethod
-	def from_env(cls) -> "SynthesisConfig":
-		region = os.getenv("AZURE_SPEECH_REGION")
-		voice = os.getenv("AZURE_SPEECH_VOICE", "es-MX-DaliaNeural")
-		audio_format = os.getenv(
-			"AZURE_SPEECH_AUDIO_FORMAT", "riff-24khz-16bit-mono-pcm"
-		)
-		key = os.getenv("AZURE_SPEECH_KEY")
-		if not region:
-			raise ValueError("Azure Speech region not configured.")
-		return cls(region=region, voice=voice, audio_format=audio_format, key=key)
-
-
-@dataclass(frozen=True)
-class SynthesisParameters:
-	"""Input settings for the synthetisation process."""
-
-	text: Optional[str] = None
-	voice: Optional[str] = None
-	style: Optional[str] = None
-	role: Optional[str] = None
-	language: Optional[str] = None
-
-
-@dataclass(frozen=True)
-class SynthesisResult:
-	"""Synthetisation output returned to the API layer."""
-
-	audio_bytes: bytes
-	audio_base64: str
-	voice: str
-	audio_format: str
-	ssml: str
 
 
 class AzureSpeechSynthesizer:
@@ -165,7 +105,7 @@ class AzureSpeechSynthesizer:
 			)
 		speech_config.speech_synthesis_voice_name = voice
 		speech_config.set_speech_synthesis_output_format(
-			_FORMAT_MAP.get(
+			FORMAT_MAP.get(
 				self._config.audio_format,
 				speechsdk.SpeechSynthesisOutputFormat.Riff24Khz16BitMonoPcm,
 			)

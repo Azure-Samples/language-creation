@@ -1,4 +1,4 @@
-__app__ = "Language Creation - Translation App"
+__app__ = "Language Creation - Web API"
 __author__ = "AI Apps GBB Team"
 __version__ = "0.2.0"
 
