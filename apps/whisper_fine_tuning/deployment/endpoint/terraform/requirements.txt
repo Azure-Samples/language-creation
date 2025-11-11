@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+mlflow
+pandas
+requests
+soundfile
+numpy
+python-multipart

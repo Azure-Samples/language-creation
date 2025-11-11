@@ -1,0 +1,18 @@
+flowchart LR
+  subgraph Generation
+    P[Prompt Template] --> VAR[Parameter Variants]
+    VAR --> CALL[Model Calls]
+    CALL --> CSET[Candidate Set]
+  end
+  CSET --> CHECK[Inventory & Structural Checks]
+  CHECK --> SCORE[Semantic Scoring]
+  SCORE --> RANK[Rank / Filter]
+  RANK --> HUM[Human Annotation]
+  HUM --> DECIDE{Accept?}
+  DECIDE -->|Yes| ACC[Accepted Artefacts]
+  DECIDE -->|No| REJ[Reject + Log]
+  ACC --> HASH[Provenance Hash]
+  HASH --> META[(Metadata Store)]
+  META --> P
+  HUM --> META
+  STYLE[Style/Orthography Consensus] --> P

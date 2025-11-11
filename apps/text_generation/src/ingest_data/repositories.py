@@ -212,6 +212,118 @@ class CosmosTranslationRepository:
         )
         await self._persist(document)
 
+    async def list_results(self, only_accepted: bool = True) -> List[Dict[str, Any]]:
+        if not self._store:
+            return []
+        try:
+            container: Any = await self._store._get_container()  # type: ignore[attr-defined]
+        except CosmosPersistenceError as exc:  # pragma: no cover - network dependent
+            logger.warning(
+                "Failed to access Cosmos container for %s when listing results: %s",
+                self._language,
+                exc,
+            )
+            return []
+
+        filters = "c.type = 'translation_result'"
+        params: List[Dict[str, Any]] = []
+        query = f"SELECT * FROM c WHERE {filters}"
+
+        async def _collect(iterator: Any) -> Optional[List[Dict[str, Any]]]:
+            items_local: List[Dict[str, Any]] = []
+            try:
+                if hasattr(iterator, "__aiter__"):
+                    async for item in iterator:  # type: ignore[attr-defined]
+                        items_local.append(item)
+                else:  # pragma: no cover - sync iterator fallback
+                    for item in iterator:
+                        items_local.append(item)
+            except TypeError as exc:
+                message = str(exc).lower()
+                if "enable_cross_partition_query" in message:
+                    return None
+                raise
+            return items_local
+
+        query_kwargs: Dict[str, Any] = {}
+        if params:
+            query_kwargs["parameters"] = params
+
+        iterators: List[Any] = []
+        try:
+            iterators.append(
+                container.query_items(
+                    query=query,
+                    enable_cross_partition_query=True,
+                    **query_kwargs,
+                )
+            )
+        except TypeError:  # pragma: no cover - older SDKs may reject kwargs
+            pass
+
+        if not iterators:
+            iterators.append(container.query_items(query=query, **query_kwargs))
+
+        items: Optional[List[Dict[str, Any]]] = None
+        for iterator in iterators:
+            try:
+                items = await _collect(iterator)
+            except Exception as exc:  # pragma: no cover - network dependent
+                cosmos_error_cls = getattr(self._store, "_cosmos_error_cls", None)
+                if cosmos_error_cls and isinstance(exc, cosmos_error_cls):
+                    logger.warning(
+                        "Cosmos query failed while listing results for %s: %s",
+                        self._language,
+                        exc,
+                    )
+                    return []
+                logger.debug(
+                    "Unexpected error listing translation results for %s: %s",
+                    self._language,
+                    exc,
+                )
+                return []
+            if items is None:
+                continue
+            break
+
+        if items is None:
+            try:
+                fallback_iterator = container.query_items(query=query, **query_kwargs)
+            except Exception as exc:  # pragma: no cover - network dependent
+                cosmos_error_cls = getattr(self._store, "_cosmos_error_cls", None)
+                if cosmos_error_cls and isinstance(exc, cosmos_error_cls):
+                    logger.warning(
+                        "Cosmos query failed while listing results for %s: %s",
+                        self._language,
+                        exc,
+                    )
+                else:
+                    logger.debug(
+                        "Unexpected error listing translation results for %s: %s",
+                        self._language,
+                        exc,
+                    )
+                return []
+            items = await _collect(fallback_iterator)
+            if items is None:
+                logger.warning(
+                    "Failed to retrieve translation results for %s due to incompatible SDK options",
+                    self._language,
+                )
+                return []
+
+        results: List[Dict[str, Any]] = []
+        for item in items:
+            payload = item.get("result") if isinstance(item, dict) else None
+            if not isinstance(payload, dict):
+                continue
+            if only_accepted and not bool(payload.get("aceito", False)):
+                continue
+            payload.setdefault("idioma", self._language)
+            results.append(payload)
+        return results
+
     async def close(self) -> None:
         if self._store:
             await self._store.close()

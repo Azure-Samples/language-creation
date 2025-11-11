@@ -1,4 +1,6 @@
 from __future__ import annotations
+import hashlib
+import re
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -95,8 +97,10 @@ class AggregatedChunk(BaseModel):
     def to_search_document(self, embedding: list[float], index_name: str) -> dict[str, Any]:
         """Serialize to Azure AI Search document format."""
         self.ensure_topic_invariants()
+        safe_chunk_id = _normalize_search_key(self.chunk_id)
         return {
-            "chunk_id": self.chunk_id,
+            "chunk_id": safe_chunk_id,
+            "chunk_reference": self.chunk_id,
             "chunk_topic": list(self.chunk_topic),
             "chunk_files": list(self.chunk_files),
             "chunk_summary": self.chunk_summary,
@@ -104,6 +108,33 @@ class AggregatedChunk(BaseModel):
             "vector": embedding,
             "language": self.language,
         }
+
+
+_SEARCH_KEY_PATTERN = re.compile(r"[^0-9A-Za-z_.-]+")
+_SEARCH_KEY_SUFFIX_LENGTH = 8
+_SEARCH_KEY_MAX_LENGTH = 128
+
+
+def _normalize_search_key(raw: str) -> str:
+    """Transform arbitrary chunk identifiers into Azure AI Search compliant keys."""
+    token = (raw or "").strip()
+    digest = hashlib.sha1(token.encode("utf-8")).hexdigest()
+    if not token:
+        return digest[:_SEARCH_KEY_MAX_LENGTH]
+
+    sanitized = _SEARCH_KEY_PATTERN.sub("_", token).strip("_")
+    if not sanitized:
+        return digest[:_SEARCH_KEY_MAX_LENGTH]
+
+    if sanitized == token and len(sanitized) <= _SEARCH_KEY_MAX_LENGTH:
+        return sanitized
+
+    prefix_budget = max(1, _SEARCH_KEY_MAX_LENGTH - _SEARCH_KEY_SUFFIX_LENGTH - 1)
+    truncated = sanitized[:prefix_budget].rstrip("_")
+    if not truncated:
+        truncated = digest[:prefix_budget]
+    suffix = digest[:_SEARCH_KEY_SUFFIX_LENGTH]
+    return f"{truncated}-{suffix}"
 
 
 class IndexRecord(BaseModel):

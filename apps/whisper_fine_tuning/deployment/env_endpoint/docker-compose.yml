@@ -1,0 +1,10 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        - MODEL_NAME
+    env_file:
+      - .env
+    ports:
+      - "8080:8080"

@@ -1,0 +1,27 @@
+flowchart TB
+  subgraph IaC[Bicep/Terraform Root]
+    RG[Resource Group]
+    VNet[VNet + Subnets]
+    KV[Key Vault]
+    ST[Storage Account]
+    COG[Azure OpenAI / Cognitive Services]
+    SPCH[Speech Service]
+    SRCH[AI Search (future)]
+    LOG[Log Analytics]
+    ML[Azure ML Workspace]
+  end
+  RG --> VNet
+  RG --> KV
+  RG --> ST
+  RG --> COG
+  RG --> SPCH
+  RG --> SRCH
+  RG --> LOG
+  RG --> ML
+  KV --> COG
+  KV --> SPCH
+  ST --> ML
+  ST --> COG
+  ML --> COG
+  LOG --> ML
+  LOG --> COG
