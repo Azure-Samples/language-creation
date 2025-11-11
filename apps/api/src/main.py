@@ -14,13 +14,13 @@ from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 
 from src import __app__, __version__, logger
-from .synthetization import (
+from engines.synthetization import (
     AzureSpeechSynthesizer,
     SynthesisConfig,
     SynthesisParameters,
 )
-from .transcription import MLFlowTranscriptionService, load_transcription_locators
-from .translation import (
+from engines.transcription import MLFlowTranscriptionService, load_transcription_locators
+from engines.translation import (
     AzureInferenceTranslationAgent,
     AzureInferenceTranslationConfig,
     TranslationInput,

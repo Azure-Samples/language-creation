@@ -16,85 +16,8 @@ from azure.core.exceptions import HttpResponseError
 from azure.identity import DefaultAzureCredential
 
 from src import logger
-from src.prompts import BASE_PROMPT, PROMPT_MATSES, PROMPT_MATIS
-
-
-def _to_int(value: str | None, default: int) -> int:
-	try:
-		return int(value) if value is not None else default
-	except ValueError:
-		return default
-
-
-def _to_float(value: str | None, default: float) -> float:
-	try:
-		return float(value) if value is not None else default
-	except ValueError:
-		return default
-
-
-class TranslationInput(BaseModel):
-	"""Value object representing the translation request."""
-
-	text: str
-	source_language: Literal['pt-br', 'mtr', 'mtq']
-	target_language: Literal['pt-br', 'mtr', 'mtq']
-
-
-@dataclass(frozen=True)
-class TranslationOutput:
-	"""Result produced by the translation client."""
-
-	translated_text: str
-	latency_ms: float
-	model: str
-
-
-@dataclass(frozen=True)
-class AzureInferenceTranslationConfig:
-	"""Settings required to call Azure AI Inference chat completions."""
-
-	endpoint: str
-	system_prompt: Template
-	max_tokens: int
-	temperature: float
-	top_p: float
-	presence_penalty: float
-	frequency_penalty: float
-	deployment: str | None = None
-
-	@classmethod
-	def from_env(cls) -> "AzureInferenceTranslationConfig":
-		endpoint = os.getenv("AZURE_INFERENCE_ENDPOINT") or os.getenv(
-			"AZURE_INFERENCE_SDK_ENDPOINT"
-		)
-		deployment = os.getenv("AZURE_INFERENCE_TRANSLATION_DEPLOYMENT") or os.getenv(
-			"AZURE_INFERENCE_SDK_DEPLOYMENT",
-			None,
-		)
-		max_tokens = _to_int(os.getenv("AZURE_INFERENCE_TRANSLATION_MAX_TOKENS"), 1024)
-		temperature = _to_float(os.getenv("AZURE_INFERENCE_TRANSLATION_TEMPERATURE"), 0.3)
-		top_p = _to_float(os.getenv("AZURE_INFERENCE_TRANSLATION_TOP_P"), 0.95)
-		presence_penalty = _to_float(
-			os.getenv("AZURE_INFERENCE_TRANSLATION_PRESENCE_PENALTY"),
-			0.0,
-		)
-		frequency_penalty = _to_float(
-			os.getenv("AZURE_INFERENCE_TRANSLATION_FREQUENCY_PENALTY"),
-			0.0,
-		)
-		if not endpoint:
-			raise ValueError("Azure AI Inference endpoint not configured.")
-		return cls(
-			endpoint=endpoint,
-			deployment=deployment or 'not defined',
-			system_prompt=BASE_PROMPT,
-			max_tokens=max_tokens,
-			temperature=temperature,
-			top_p=top_p,
-			presence_penalty=presence_penalty,
-			frequency_penalty=frequency_penalty,
-		)
+from src.prompts import BASE_PROMPT, PROMPT_MATSES, PROMPT_MATIS  # type: ignore[import]
+from src.schemas import TranslationInput, TranslationOutput, AzureInferenceTranslationConfig
 
 
 class AzureInferenceTranslationAgent:

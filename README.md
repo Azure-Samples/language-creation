@@ -1,5 +1,84 @@
 # Language Creation Platform
 
+## 🧠 Business Problem
+
+Thousands of indigenous and low‑resource languages remain predominantly oral. They lack: (1) a stable orthography, (2) documented semantic nuance across dialectal / contextual variation, and (3) morphosyntactic descriptions that machines can generalize. This scarcity blocks inclusive digital communication: voice messages cannot be transcribed reliably; phrases are mistranslated or flattened; synthesized speech fails to respect prosody, phonotactics, and cultural intent. Conventional supervised NLP pipelines assume sizable, curated parallel corpora—unavailable for spoken‑only or minimally documented languages. Without a principled way to bootstrap text, structure, and evaluation signals, speakers face a widening digital divide and risk accelerated language attrition.
+
+## 🎯 One‑Sentence Approach
+
+Iteratively generate and evaluate synthetic, culturally‑aligned multimodal (text + speech) corpora—grounded in emergent orthographic conventions—then fine‑tune ASR, translation, and speech synthesis models in a closed feedback loop using Azure AI services.
+
+## ⚙️ Technical Solution (End‑to‑End Narrative)
+
+The platform implements a three‑fold learning arc—orthographic, semantic, and morphosyntactic acquisition—via staged Azure‑powered pipelines that turn sparse oral inputs into a structured, evaluable, and expandable dataset.
+
+### 1. Data Ingestion & Normalization
+
+Raw materials (field audio, elicitation notes, community‑provided transcripts, researcher glosses) are ingested and chunked (`ingest_data/`) into manageable dialogue or utterance windows. Chunking standardizes context units for prompting and evaluation while preserving speaker / turn boundaries.
+
+### 2. Orthographic Emergence & Transliteration Generation
+
+Because many target languages have fluid or competing writing systems, we start by proposing candidate orthographic forms. Prompt templates (`prompts.py`) drive Azure OpenAI deployments (e.g. GPT‑4.1 family or Mistral 3B on Azure) to produce transliteration hypotheses conditioned on phonetic hints, example pairs, and evolving conventions. Treatments (controlled variations of parameters or prompt phrasing) systematically explore orthography space. Outputs are persisted as structured artefacts in `transliterations/`, versioned for reproducibility.
+
+### 3. Evaluation Loop & Quality Signals
+
+Generated transliterations are scored for internal consistency (character inventory adherence, syllable pattern regularity), cross‑speaker stability, and semantic fidelity. Evaluation prompts and heuristics form a feedback layer—accepting / rejecting or ranking candidates. High‑quality pairs (audio ↔ emergent text) accumulate into a seed corpus. This synthetic corpus becomes a stand‑in parallel dataset where none previously existed.
+
+### 4. Semantic & Morphosyntactic Enrichment
+
+Dialogues are expanded with glosses, part‑of‑speech conjectures, and morphological segmentation (when attainable) using iterative prompting + rule‑based post‑passes. The enriched artefacts supply latent grammatical structure, informing downstream translation disambiguation (tense, evidentiality, person markers) and improving language modeling robustness.
+
+### 5. ASR Fine‑Tuning (Whisper or Azure Speech Models)
+
+The curated audio/transliteration pairs feed fine‑tuning of Whisper (or Azure Cognitive Services Speech models where supported). Managed identity + `DefaultAzureCredential` enable secure dataset registration in Azure ML or Speech resource contexts. Fine‑tuning improves phoneme → grapheme mapping aligned with emergent orthography, raising transcription accuracy for future raw audio.
+
+### 6. Translation Pipeline
+
+With stabilized transcription, the translation layer (Azure OpenAI GPT‑4.1 or Mistral 3B deployment) transforms source sentences into a bridge language (e.g. Portuguese) and optionally a secondary lingua franca (e.g. English). Techniques include:
+
+* Few‑shot exemplars derived from highest‑confidence evaluation outputs.
+* Back‑translation to detect semantic drift.
+* Style / register controls ensuring culturally respectful phrasing.
+
+Parallel text triples (original audio → emergent text → Portuguese translation) enhance semantic robustness and allow future alignment tasks or embedding indexing.
+
+### 7. Speech Synthesis (SSML‑Driven)
+
+Final translations are rendered back into audio using Azure Cognitive Services Speech with SSML markup capturing prosodic intent (pauses, emphasis) and phonetic approximations for indigenous phonemes. This enables bidirectional communicative flows: indigenous language → Portuguese (text/audio) and Portuguese → indigenous (synthetic audio), fostering inclusion and field validation loops.
+
+### 8. Feedback & Continuous Improvement
+
+Human validators (native speakers, linguists) review synthesized outputs, annotate misalignments (orthographic drift, semantic mismatch, morphological errors). These annotations seed incremental retraining cycles, refining transliteration prompts, evaluation heuristics, and translation exemplars. The system steadily converges toward a stable orthography + semantic mapping without large pre‑existing corpora.
+
+### 9. Infrastructure as Code & Operational Backbone
+
+Infrastructure is provisioned with Bicep (primary) or Terraform (alternative) under `infra/`. Modular templates instantiate: Azure OpenAI, Speech, AI Search (for future retrieval augmentation), Blob Storage (artefact persistence), Cosmos DB (optional metadata), VNet isolation, and observability (Log Analytics). Choosing one IaC stack per environment avoids drift. Secrets are never hard‑coded; `DefaultAzureCredential` orchestrates secure access paths.
+
+### 10. Architecture & Implementation Practices
+
+* **Language Models:** Accessed only through Azure SDKs with `DefaultAzureCredential`.
+* **Domain Modeling:** Dataclasses capture artefacts (dialogues, transliterations, scoring) for purity & testability.
+* **Boundaries:** Pydantic used sparingly for configuration (`configurations.py`) and external I/O.
+* **Pipelines:** Composable, side‑effect isolated functions enabling deterministic unit tests (`tests/`).
+* **Treatment Abstraction:** Experiment wrapper allowing systematic hyperparameter / prompt variant exploration.
+* **Storage Layer:** `blob.py` provides unified artefact upload / retrieval to central containers for team collaboration.
+* **Reproducibility:** Versioned JSONL artefacts + logged evaluation metrics ensure traceable model improvement steps.
+
+### 11. Ethical & Community Considerations
+
+Localization choices (orthography, semantic framing) are made with community consultation. Synthetic data generation respects data sovereignty principles: locally sensitive artefacts can remain in secure storage partitions; public releases undergo redaction & consent review. The goal is augmentation, not replacement, of human linguistic stewardship.
+
+### 12. Outcomes
+
+The platform reduces barrier‑to‑entry for low‑resource language technology by bootstrapping a high‑quality multimodal corpus from near zero, enabling:
+
+* Accurate transcription of emergent orthography.
+* Faithful, culturally sensitive translation.
+* Natural speech synthesis for bidirectional communication.
+* An extensible foundation for future retrieval augmentation, morphological analyzers, and educational tools.
+
+---
+
 **Applied AI pipelines for building, evaluating, and deploying indigenous / low‑resource language assets using Azure OpenAI & Azure Cognitive Services.**
 
 Modules for text generation, transliteration, translation, speech (STT / TTS) and infra-as-code (Bicep / Terraform) to stand up an end‑to‑end experimentation & deployment environment.
@@ -7,6 +86,7 @@ Modules for text generation, transliteration, translation, speech (STT / TTS) an
 ---
 
 ## 🚀 Overview
+
 Many indigenous and low‑resource languages lack robust digital corpora and tooling. This repository provides a modular, testable sandbox to:
 
 * Ingest & chunk documents / transcripts
@@ -17,6 +97,7 @@ Many indigenous and low‑resource languages lack robust digital corpora and too
 * Deploy required Azure resources via Bicep or Terraform
 
 All application code favors:
+
 * Python 3.11+
 * Azure SDKs with `DefaultAzureCredential`
 * Small, composable, side‑effect isolated functions
@@ -28,15 +109,15 @@ All application code favors:
 
 ```text
 apps/
-	speech_to_text/        # (Placeholder / future expansion for STT pipeline)
-	text_generation/       # Active Python app for transliteration & prompt pipelines
-	text_to_speech/        # (Placeholder / future TTS synthesis modules)
-	translation/           # (Placeholder / future translation pipelines)
+  speech_to_text/        # (Placeholder / future expansion for STT pipeline)
+  text_generation/       # Active Python app for transliteration & prompt pipelines
+  text_to_speech/        # (Placeholder / future TTS synthesis modules)
+  translation/           # (Placeholder / future translation pipelines)
 configs/                 # App‑level configuration (override / environment specific)
 infra/
-	bicep/                 # Azure Bicep templates (authoritative infra-as-code)
-	terraform/             # Terraform templates (alternative IaC flavor)
-	src/                   # Rust helper tooling (if any future infra utilities)
+  bicep/                 # Azure Bicep templates (authoritative infra-as-code)
+  terraform/             # Terraform templates (alternative IaC flavor)
+  src/                   # Rust helper tooling (if any future infra utilities)
 libs/                    # (Reserved for shared Python / Rust libraries)
 scripts/                 # Helper scripts (data, ops, maintenance)
 ```
@@ -60,6 +141,7 @@ Key active code today lives in `apps/text_generation/src`:
 ---
 
 ## 🧩 Core Concepts
+
 * **Chunk** – A window of pages or sentences used for context retrieval & indexing.
 * **Dialogue** – Ordered role-based utterances (system / user / assistant) for generation.
 * **Transliteration** – Produced candidate in target writing system / orthography.
@@ -69,6 +151,7 @@ Key active code today lives in `apps/text_generation/src`:
 ---
 
 ## 🔧 Prerequisites
+
 | Component | Requirement |
 |-----------|-------------|
 | Python | 3.11+ (recommend 3.11.x) |
@@ -111,12 +194,15 @@ pip install -e apps/text_generation
 ---
 
 ## ⚙️ Configuration
+
 The application resolves settings from (priority order):
+
 1. Environment variables
 2. `.env` file (if implemented) / local overrides in `configs/text_generation/`
 3. Sensible defaults inside `configurations.py`
 
 Typical environment variables:
+
 | Variable | Description |
 |----------|-------------|
 | `AZURE_OPENAI_ENDPOINT` | Your Azure OpenAI endpoint URL |
@@ -128,7 +214,7 @@ Typical environment variables:
 
 Create a local `.env` (do not commit secrets):
 
-```
+```env
 AZURE_OPENAI_ENDPOINT=https://<your-openai>.openai.azure.com/
 AZURE_OPENAI_DEPLOYMENT=gpt-4o-mini
 AZURE_OPENAI_API_VERSION=2024-05-01-preview
@@ -141,6 +227,7 @@ AZURE_STORAGE_CONTAINER=transliterations
 ---
 
 ## ▶️ Running Pipelines
+
 While a unified CLI runner is evolving, a common pattern from `apps/text_generation` root:
 
 ```pwsh
@@ -151,9 +238,9 @@ Examples (illustrative; adjust to actual implemented arguments):
 
 ```pwsh
 # Generate transliterations for a dialogue JSONL
-poetry run python -m src.main transliterate \
-	--input data/dialogues/example.jsonl \
-	--output transliterations/run_2025_09_24.jsonl
+poetry run python -m src.main transliterate \  
+  --input data/dialogues/example.jsonl \  
+  --output transliterations/run_2025_09_24.jsonl
 
 # Evaluate previously generated transliterations
 poetry run python -m src.main evaluate --input transliterations/run_2025_09_24.jsonl

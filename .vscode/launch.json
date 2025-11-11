@@ -1,0 +1,119 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "FastAPI Backend",
+      "type": "debugpy",
+      "cwd": "${workspaceFolder}\\apps\\api",
+      "request": "launch",
+      "module": "uvicorn",
+      "env": {
+        "Path": "${env:Path};${workspaceFolder}\\apps\\api",
+        "PYTHONPATH": "${workspaceFolder}\\apps\\api"
+      },
+      "args": ["src.main:app", "--reload", "--port", "9000"],
+      "jinja": true,
+      "justMyCode": false
+    },
+    {
+      "name": "Text Generation - File",
+      "type": "debugpy",
+      "cwd": "${workspaceFolder}\\apps\\text_generation",
+      "request": "launch",
+      "env": {
+        "Path": "${env:Path};${workspaceFolder}\\apps\\text_generation",
+        "PYTHONPATH": "${workspaceFolder}\\apps\\text_generation"
+      },
+      "jinja": true,
+      "justMyCode": false,
+      "program": "${file}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Text Generation - Agent Indexation",
+      "type": "debugpy",
+      "request": "launch",
+      "cwd": "${workspaceFolder}\\apps\\text_generation",
+      "module": "src.ingest_data.run_agent_indexation",
+      "env": {
+        "Path": "${env:Path};${workspaceFolder}\\apps\\text_generation",
+        "PYTHONPATH": "${workspaceFolder}\\apps\\text_generation"
+      },
+      "args": [],
+      "justMyCode": false,
+      "console": "integratedTerminal",
+      "envFile": "${workspaceFolder}\\.env"
+    },
+    {
+      "name": "Text Generation - Agent Translation",
+      "type": "debugpy",
+      "request": "launch",
+      "cwd": "${workspaceFolder}\\apps\\text_generation",
+      "module": "src.pipelines.transliteracoes.runner",
+      "env": {
+        "Path": "${env:Path};${workspaceFolder}\\apps\\text_generation",
+        "PYTHONPATH": "${workspaceFolder}\\apps\\text_generation"
+      },
+      "args": [],
+      "justMyCode": false,
+      "console": "integratedTerminal",
+      "envFile": "${workspaceFolder}\\.env"
+    },
+    {
+      "name": "Text Generation - Translation Fine-Tune Runner",
+      "type": "debugpy",
+      "request": "launch",
+      "cwd": "${workspaceFolder}\\apps\\text_generation",
+      "module": "src.pipelines.translate.runner",
+      "env": {
+        "Path": "${env:Path};${workspaceFolder}\\apps\\text_generation",
+        "PYTHONPATH": "${workspaceFolder}\\apps\\text_generation"
+      },
+      "justMyCode": false,
+      "console": "integratedTerminal",
+      "envFile": "${workspaceFolder}\\.env"
+    },
+    {
+      "name": "Text Generation - FT Dataset Creator",
+      "type": "debugpy",
+      "request": "launch",
+      "cwd": "${workspaceFolder}\\apps\\text_generation",
+      "program": "${workspaceFolder}\\apps\\text_generation\\src\\pipelines\\translate\\ft_dataset_creator.py",
+      "env": {
+        "Path": "${env:Path};${workspaceFolder}\\apps\\text_generation",
+        "PYTHONPATH": "${workspaceFolder}\\apps\\text_generation"
+      },
+      "args": ["${input:ftDatasetLanguage}"],
+      "justMyCode": false,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Frontend",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}\\apps\\interface",
+      "runtimeExecutable": "yarn",
+      "runtimeArgs": ["dev"],
+      "console": "integratedTerminal"
+    },
+  ]
+  ,
+  "inputs": [
+    {
+      "id": "ftDatasetLanguage",
+      "type": "pickString",
+      "description": "Select the target language for the fine-tuning dataset.",
+      "options": [
+        {
+          "label": "Matis (mtq)",
+          "value": "matis"
+        },
+        {
+          "label": "Matses (mtr)",
+          "value": "matses"
+        }
+      ],
+      "default": "matis"
+    }
+  ]
+}

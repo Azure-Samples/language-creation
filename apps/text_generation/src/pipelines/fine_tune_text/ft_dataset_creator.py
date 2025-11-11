@@ -10,7 +10,7 @@ from pathlib import Path
 from string import Template
 from typing import Any, Dict, Iterable, List, Sequence, Tuple
 
-from src.pipelines.translate.runner import TRANSLATIONS_OUTPUT_DIR, _load_translation_prompts
+from src.pipelines.fine_tune_text.runner import TRANSLATIONS_OUTPUT_DIR, _load_translation_prompts
 
 
 @dataclass(frozen=True)
