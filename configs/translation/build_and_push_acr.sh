@@ -6,7 +6,7 @@ set -euo pipefail
 # Defaults: registry-name=vjavariacr, image-name=apps/translation, image-tag=latest
 
 REGISTRY_NAME=${1:-vjavariacr}
-IMAGE_NAME=${2:-apps/translation}
+IMAGE_NAME=${2:-apps/api}
 IMAGE_TAG=${3:-latest}
 BUILD_STAGE=${BUILD_STAGE:-prod}
 AZ_SUBSCRIPTION=${AZ_SUBSCRIPTION:-}
@@ -37,7 +37,7 @@ fi
 FULL_IMAGE="${REGISTRY_NAME}.azurecr.io/${IMAGE_NAME}:${IMAGE_TAG}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-BUILD_CONTEXT="${REPO_ROOT}/apps/translation"
+BUILD_CONTEXT="${REPO_ROOT}/apps/api"
 DOCKERFILE_PATH="${BUILD_CONTEXT}/Dockerfile"
 [[ -f "$DOCKERFILE_PATH" ]] || DOCKERFILE_PATH="${BUILD_CONTEXT}/DOCKERFILE"
 

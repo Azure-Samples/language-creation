@@ -14,13 +14,13 @@ from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 
 from src import __app__, __version__, logger
-from engines.synthetization import (
+from src.engines.synthetization import (
     AzureSpeechSynthesizer,
     SynthesisConfig,
     SynthesisParameters,
 )
-from engines.transcription import MLFlowTranscriptionService, load_transcription_locators
-from engines.translation import (
+from src.engines.transcription import MLFlowTranscriptionService, load_transcription_locators
+from src.engines.translation import (
     AzureInferenceTranslationAgent,
     AzureInferenceTranslationConfig,
     TranslationInput,
@@ -189,7 +189,7 @@ async def translate_text(payload: TranslationPayload) -> TranslationResponse:
     ```json
     {
         "translation": "Mibi, nukan?" (or similar),
-        "model": "finetuned-model-lqoynrwy",
+        "model": "gpt-4-1-2025-04-14-ft-10184ac4f2734eea81e6687749be99bf-matis-ft",
         "latency_ms": 1451.2878999812528
     }
     ```
