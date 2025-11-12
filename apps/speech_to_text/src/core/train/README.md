@@ -30,9 +30,9 @@ core/train/
    ```
 2. Launch training with the primary CLI:
    ```bash
-   python apps/whisper_fine_tuning/src/core/train/main_train.py \
+   python apps/speech_to_text/src/core/train/main_train.py \
      --model_name openai/whisper-large-v2 \
-     --dataset apps/whisper_fine_tuning/data/silver/dataset \
+     --dataset apps/speech_to_text/data/silver/dataset \
      --output_dir output_model_dir \
      --apply_lora True
    ```
