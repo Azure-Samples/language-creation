@@ -14,6 +14,12 @@ from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 
 from src import __app__, __version__, logger
+from src.blob_storage import (
+    BlobUploadError,
+    close_blob_storage,
+    ensure_blob_storage_ready,
+    upload_transcription_audio,
+)
 from src.engines.synthetization import (
     AzureSpeechSynthesizer,
     SynthesisConfig,
@@ -290,6 +296,20 @@ async def transcribe_audio(
     normalised_output = output_language.strip().lower()
 
     try:
+        await upload_transcription_audio(
+            audio_bytes,
+            filename=audio_file.filename,
+            content_type=audio_file.content_type,
+            language=normalised_input,
+            metadata={
+                "input_language": normalised_input,
+                "output_language": normalised_output,
+            },
+        )
+    except BlobUploadError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    try:
         result = await service.transcribe(
             audio_bytes,
             input_language=normalised_input,
@@ -405,6 +425,11 @@ async def warmup_dependencies() -> None:
     except Exception as exc:  # pragma: no cover - defensive path
         logger.warning("Warm-up for transcription service failed: %s", exc)
 
+    try:
+        await ensure_blob_storage_ready()
+    except BlobUploadError as exc:  # pragma: no cover - defensive path
+        logger.warning("Warm-up for blob storage failed: %s", exc)
+
 
 @app.on_event("shutdown")
 async def shutdown_dependencies() -> None:
@@ -413,4 +438,9 @@ async def shutdown_dependencies() -> None:
         await service.close()
     except Exception as exc:  # pragma: no cover - defensive path
         logger.warning("Failed to close transcription service cleanly: %s", exc)
+
+    try:
+        await close_blob_storage()
+    except Exception as exc:  # pragma: no cover - defensive path
+        logger.warning("Failed to close blob storage clients cleanly: %s", exc)
 
