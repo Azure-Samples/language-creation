@@ -56,12 +56,15 @@ def run(raw_data):
                 results.append({"error": "Empty audio_base64"})
                 continue
             audio_bytes = base64.b64decode(audio_b64)
-            # Convert bytes to numpy array (float32 PCM, 16kHz expected for Whisper)
-            import numpy as np
+            # Convert bytes to float32 PCM while preserving the original sampling rate
             import io
             import soundfile as sf
 
-            audio_array, _ = sf.read(io.BytesIO(audio_bytes), dtype="float32")
+            audio_array, sampling_rate = sf.read(io.BytesIO(audio_bytes), dtype="float32")
+            if audio_array.ndim > 1:
+                # Collapse stereo/mono inconsistencies so Whisper sees a single waveform
+                audio_array = audio_array.mean(axis=1)
+
             generate_kwargs = {
                 "repetition_penalty": 1.2,
                 "no_repeat_ngram_size": 3,
@@ -69,7 +72,7 @@ def run(raw_data):
                 "do_sample": False,
                 "forced_decoder_ids": forced_decoder_ids,
             }
-            pipeline_inputs = {"array": audio_array, "sampling_rate": 16000}
+            pipeline_inputs = {"array": audio_array, "sampling_rate": sampling_rate}
 
             transcription = asr_pipeline(
                 pipeline_inputs,

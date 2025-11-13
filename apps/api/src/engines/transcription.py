@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import base64
+import io
 import json
 
 import time
@@ -11,6 +11,7 @@ from asyncio import Lock
 
 from typing import Any
 
+import librosa
 from aiohttp import ClientError, ClientResponseError, ClientSession, ClientTimeout
 from azure.core.credentials import AccessToken
 from azure.identity import CredentialUnavailableError
@@ -32,6 +33,7 @@ class MLFlowTranscriptionService:
             (self._normalise_language(src), self._normalise_language(dst)): locator
             for (src, dst), locator in locators.items()
         }
+
         self._default_locator = default_locator
         self._session_lock = Lock()
         self._session: ClientSession | None = None
@@ -128,13 +130,12 @@ class MLFlowTranscriptionService:
         return DEFAULT_TIMEOUT_SECONDS
 
     def _build_payload(self, audio_bytes: bytes, locator: AMLModelLocator) -> dict[str, Any]:
-        encoded_audio = base64.b64encode(audio_bytes).decode("utf-8")
-        data_row = [encoded_audio] + [None] * (len(locator.payload_columns) - 1)
+        normalized_audio = self._normalise_audio(audio_bytes)
         return {
             "input_data": {
-                "columns": list(locator.payload_columns),
+                "columns": ["audio_data"],
                 "index": [0],
-                "data": [data_row],
+                "data": [normalized_audio],
             },
             "params": locator.params,
         }
@@ -333,6 +334,14 @@ class MLFlowTranscriptionService:
     @staticmethod
     def _normalise_language(language: str) -> str:
         return language.strip().lower()
+
+    @staticmethod
+    def _normalise_audio(audio_bytes: bytes) -> dict[str, Any]:
+        if not audio_bytes:
+            raise ValueError("Audio bytes are empty.")
+        buffer = io.BytesIO(audio_bytes)
+        audio_direct, sr_direct = librosa.load(buffer, sr=16000, mono=True)
+        return {"array": audio_direct.tolist(), "sampling_rate": sr_direct}
 
 
 _LANGUAGE_MODEL_BINDINGS: tuple[tuple[str, str, str], ...] = (

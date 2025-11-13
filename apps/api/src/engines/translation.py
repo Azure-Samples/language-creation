@@ -4,10 +4,6 @@ from __future__ import annotations
 
 import os
 import time
-from typing import Literal
-from string import Template
-from dataclasses import dataclass
-from pydantic import BaseModel
 
 from azure.ai.inference import ChatCompletionsClient
 from azure.ai.inference.models import SystemMessage, UserMessage
@@ -16,7 +12,7 @@ from azure.core.exceptions import HttpResponseError
 from azure.identity import DefaultAzureCredential
 
 from src import logger
-from src.prompts import BASE_PROMPT, PROMPT_MATSES, PROMPT_MATIS  # type: ignore[import]
+from src.prompts import PROMPT_MATSES, PROMPT_MATIS  # type: ignore[import]
 from src.schemas import TranslationInput, TranslationOutput, AzureInferenceTranslationConfig
 
 
