@@ -144,7 +144,7 @@ PROMPT_MATIS = """
 {"portugues": "Perdi meu cartão", "matis": "Nunkun cartão amabox."}
 {"portugues": "Sim", "matis": "Ain"}
 {"portugues": "Não", "matis": "Bama"}
-{"portugues": "Olá, estou aqui para te ajudar", "matis": "Ei, në abi ëbi mibi dabëruakik."}
+{"portugues": "Olá, estou aqui para te ajudar", "matis": "Ak, në abi ëbi mibi dabëruakik."}
 {"portugues": "Você quer desbloquear o cartão?", "matis": "Min cartão bëdawanu kek mibi?"}
 {"portugues": "Você quer trocar a senha?", "matis": "Senha wëtsiwanu kek?"}
 {"portugues": "Por favor, coloque o cartão no totem", "matis": "Cartão txokonta toten nën."}
@@ -152,10 +152,10 @@ PROMPT_MATIS = """
 {"portugues": "Resolvi o problema. Está tudo certo agora", "matis": "Nanenak enbi. Nëbi bëda."}
 {"portugues": "Quer ver se está tudo certo com a sua conta?", "matis": "Min conta bëdara ikek isnukek?"}
 {"portugues": "Só um momento, estou vendo se tem algum problema na sua conta", "matis": "Tximota, min conta bëdara ikek isbono."}
-{"portugues": "Nenhum problema com os seus dados", "matis": "Min anë dadawakik bëda?"}
-{"portugues": "Nenhum problema com o seu cartão", "matis": "Min cartão bëda, iksamama?"}
-{"portugues": "Nenhum problema com a sua senha", "matis": "Min senha bëda, iksamama?"}
-{"portugues": "Estamos ligando para um gerente", "matis": "Gerente ligabono?"}
+{"portugues": "Nenhum problema com os seus dados", "matis": "Min anë dadawakik isama bëda"}
+{"portugues": "Nenhum problema com o seu cartão", "matis": "Min cartão isama bëda"}
+{"portugues": "Nenhum problema com a sua senha", "matis": "Min senha isama bëda"}
+{"portugues": "Estamos ligando para um gerente", "matis": "Gerente ligabono"}
 {"portugues": "Você trouxe um documento com foto?", "matis": "Minbi documento foto txokit bëak?"}
 {"portugues": "Seu cadastro está incompleto, precisamos atualizá-lo.", "matis": "Min cadastro weskin naknenamapa, bëdawakin naknennuk."}
 {"portugues": "Você já fez o cadastro no aplicativo Caixa Tem?", "matis": "Aplicativo Caixa tem nënda minbi cadastro nakabo?"}
@@ -185,7 +185,7 @@ PROMPT_MATIS = """
 {"portugues": "Coloque seu dedo no leitor como na imagem", "matis": "Min mëkën sukanta leitor no imagem bedatnu."}
 {"portugues": "Seu saldo atual é de* ....", "matis": "Min saldo nëbi tet in ikedak"}
 {"portugues": "Por favor, aguarde mais um pouco*...", "matis": "Tximota sotanbotsëkta"}
-{"portugues": "Sua conta está bloqueada", "matis": "Min conta bloqueapak"}
+{"portugues": "Sua conta está bloqueada", "matis": "Min conta bloqueak"}
 {"portugues": "Sua senha precisa ser trocada", "matis": "Min senha wëtsiwatepak"}
 {"portugues": "Seus dados precisam ser atualizados", "matis": "Min dados bëdawakin naknentepat"}
 {"portugues": "Deseja desbloquear seu cartão?", "matis": "Min cartão bloqueanu kek mibi?"}
@@ -197,7 +197,7 @@ PROMPT_MATIS = """
 {"portugues": "Perdi meu cartão", "matis": "Nunkun cartão amawabok ëmbi"}
 {"portugues": "Sim", "matis": "Ain"}
 {"portugues": "Não", "matis": "Bama"}
-{"portugues": "Olá, estou aqui para te ajudar", "matis": "Eh, në abi ëbi mibi dabëtwakit."}
+{"portugues": "Olá, estou aqui para te ajudar", "matis": "Ak, në abi ëbi mibi dabëtwakit."}
 {"portugues": "Você quer desbloquear o cartão?", "matis": "Cartão desbloqueanukek mibi?"}
 {"portugues": "Você quer trocar a senha?", "matis": "Senha wëtsiwanukek mibi?"}
 {"portugues": "Por favor, coloque o cartão no totem", "matis": "Cartão txokonta totennën."}
@@ -206,24 +206,24 @@ PROMPT_MATIS = """
 {"portugues": "O próximo depósito será feito no dia [dia][mês], daqui a [dias] dias", "matis": "Nëbi depositatekit in nëkit nëtën ikek, mês ikek kek"}
 {"portugues": "Quer ver se está tudo certo com a sua conta?", "matis": "Min conta bëdara ikek isnukek?"}
 {"portugues": "Só um momento, estou vendo se tem algum problema na sua conta", "matis": "Tximota, min conta bëdada ikek isbono."}
-{"portugues": "Nenhum problema com os seus dados", "matis": "Min dados isamama bëdabi?"}
-{"portugues": "Nenhum problema com o seu cartão", "matis": "Min cartão bëdabi, isamama?"}
-{"portugues": "Nenhum problema com a sua senha", "matis": "Min senha bëdabi, isamama?"}
-{"portugues": "Estamos ligando para um gerente", "matis": "Gerente ligabono?"}
+{"portugues": "Nenhum problema com os seus dados", "matis": "Min dados isama bëda"}
+{"portugues": "Nenhum problema com o seu cartão", "matis": "Min cartão isama bëda"}
+{"portugues": "Nenhum problema com a sua senha", "matis": "Min senha isama bëda"}
+{"portugues": "Estamos ligando para um gerente", "matis": "Gerente ligabono"}
 {"portugues": "Você trouxe um documento com foto?", "matis": "Minbi documento foto txokit bëak?"}
 {"portugues": "Seu cadastro está incompleto, precisamos atualizá-lo.", "matis": "Min cadastro weskin naknenamapa, bëdawakin naknennuk."}
 {"portugues": "Você já fez o cadastro no aplicativo Caixa Tem?", "matis": "Aplicativo Caixa tem nënda minbi cadastro nakabo?"}
 {"portugues": "Você mudou de endereço recentemente?", "matis": "Nëbi mini endereço wëtsino mannëatbok?"}
-{"portugues": "Seu cartão foi cancelado por segurança.", "matis": "Min cartão bëdek canceladak."}
+{"portugues": "Seu cartão foi cancelado por segurança.", "matis": "Min cartão bëdek cancelak."}
 {"portugues": "Você quer pedir um novo cartão?", "matis": "Mibi cartão paxa pediwanukek?"}
-{"portugues": "Sua conta está ativa e funcionando normalmente.", "matis": "Min conta ativak, bedek funcionaek?"}
+{"portugues": "Sua conta está ativa e funcionando normalmente.", "matis": "Min conta ativak, bedek funcionaek"}
 {"portugues": "Você quer abrir uma conta poupança?", "matis": "Mibi conta poupança abrir nukek?"}
 {"portugues": "Seu benefício do Bolsa Família já foi depositado.", "matis": "Min Bolsa Famílian benefício depositak."}
 {"portugues": "O Auxílio Gás será pago na próxima semana.", "matis": "Auxilio Gás sën semana wëtsin pagaedak."}
 {"portugues": "Você quer saber o valor do seu benefício?", "matis": "Mibi min benefício awestenda ikek isnukek?"}
 {"portugues": "Seu benefício está bloqueado por falta de atualização cadastral.", "matis": "Min beneficio bloqueapak minbi atualizakin naknemapa ikak."}
 {"portugues": "Você já acessou o Caixa Tem hoje?", "matis": "Minbi nëbi isak Caixa tem nën?"}
-{"portugues": "Quer ajuda para instalar o aplicativo no seu celular?", "matis": "Dabët wa ëbi kek mibi aplicativo instalano min celulan ?"}
+{"portugues": "Quer ajuda para instalar o aplicativo no seu celular?", "matis": "Dabët wa ëbi kek mibi aplicativo instalano min celulan?"}
 {"portugues": "Você pode consultar seu saldo pelo aplicativo.", "matis": "Aplicativon min saldo consultar ta minbibi."}
 {"portugues": "O aplicativo está fora do ar no momento, tente mais tarde.", "matis": "Aplicativo nebi fora do ar dapa, txitxin tan uata."}
 {"portugues": "Quer imprimir o extrato da sua conta?", "matis": "Min contan extrato imprimir nukek?"}

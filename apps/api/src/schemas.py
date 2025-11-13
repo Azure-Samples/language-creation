@@ -266,7 +266,7 @@ class SynthesisConfig:
 	@classmethod
 	def from_env(cls) -> "SynthesisConfig":
 		region = os.getenv("AZURE_SPEECH_REGION")
-		voice = os.getenv("AZURE_SPEECH_VOICE", "es-MX-DaliaNeural")
+		voice = os.getenv("AZURE_SPEECH_VOICE", "pt-BR-FranciscaNeural")
 		audio_format = os.getenv(
 			"AZURE_SPEECH_AUDIO_FORMAT", "riff-24khz-16bit-mono-pcm"
 		)

@@ -47,7 +47,7 @@ class TranscriptionResponse(BaseModel):
 
 class SynthetizePayload(BaseModel):
     text: str | None = Field(None, min_length=1)
-    voice: str | None = None
+    voice: str | None = Field("pt-BR-FranciscaNeural")
     style: str | None = None
     role: str | None = None
     language: str | None = Field(None, min_length=2)
@@ -443,4 +443,3 @@ async def shutdown_dependencies() -> None:
         await close_blob_storage()
     except Exception as exc:  # pragma: no cover - defensive path
         logger.warning("Failed to close blob storage clients cleanly: %s", exc)
-
