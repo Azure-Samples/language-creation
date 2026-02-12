@@ -14,12 +14,12 @@ def _timed(stage: str, collector: dict[str, float]):
 
 
 def get_reference_pdfs(data_dir: Path) -> list[str]:
-    return [p.name for p in data_dir.glob('*.pdf')]
+    return [p.name for p in data_dir.glob("*.pdf")]
 
 
 def derive_languages_from_filenames(pdf_files: list[str]) -> list[str]:
     langs = set()
     for fn in pdf_files:
-        lang = fn.split('_')[0]
+        lang = fn.split("_")[0]
         langs.add(lang.capitalize())
     return sorted(langs)

@@ -7,9 +7,9 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from src.domain.models import AggregatedChunk
-from src.domain.cosmos_store import CosmosDocumentStore, CosmosPersistenceError, make_cosmos_store
 from src.config.settings import AppSettings, CosmosSettings
+from src.domain.cosmos_store import CosmosDocumentStore, CosmosPersistenceError, make_cosmos_store
+from src.domain.models import AggregatedChunk
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +78,9 @@ class CosmosChunkRepository:
         try:
             query = "SELECT * FROM c WHERE c.type = 'aggregated_chunk'"
             try:
-                iterator = container.query_items(query=query, enable_cross_partition_query=True)
+                iterator = container.query_items(
+                    query=query, enable_cross_partition_query=True
+                )
                 async for item in iterator:  # type: ignore[attr-defined]
                     self._append_chunk(results, item)
             except TypeError:  # older SDKs bubble this via aiohttp
@@ -100,20 +102,24 @@ class CosmosChunkRepository:
 
     def _append_chunk(self, results: List[AggregatedChunk], item: Any) -> None:
         try:
-            results.append(AggregatedChunk(
-                chunk_id=item.get("chunkId") or item.get("id"),
-                chunk_topic=item.get("chunkTopic", []),
-                chunk_files=item.get("chunkFiles", []),
-                chunk_summary=item.get("chunkSummary", ""),
-                chunk_content=item.get("chunkContent", ""),
-                language=item.get("language", ""),
-            ))
+            results.append(
+                AggregatedChunk(
+                    chunk_id=item.get("chunkId") or item.get("id"),
+                    chunk_topic=item.get("chunkTopic", []),
+                    chunk_files=item.get("chunkFiles", []),
+                    chunk_summary=item.get("chunkSummary", ""),
+                    chunk_content=item.get("chunkContent", ""),
+                    language=item.get("language", ""),
+                )
+            )
         except Exception as exc:
             logger.debug("Discarding malformed Cosmos item: %s", exc)
 
     async def save_chunk(self, chunk: AggregatedChunk) -> None:
         if not self._store:
-            logger.debug("Cosmos store disabled; skipping chunk save for %s", chunk.chunk_id)
+            logger.debug(
+                "Cosmos store disabled; skipping chunk save for %s", chunk.chunk_id
+            )
             return
         payload = chunk.to_cosmos_document()
         try:
@@ -201,7 +207,9 @@ class CosmosTranslationRepository:
         )
         await self._persist(document)
 
-    async def upsert_dialogue_result(self, dialogue_id: str, result: Dict[str, Any]) -> None:
+    async def upsert_dialogue_result(
+        self, dialogue_id: str, result: Dict[str, Any]
+    ) -> None:
         if not self._store:
             return
         document = self._build_document(

@@ -1,9 +1,10 @@
-import urllib.request
+import base64
 import json
-from dotenv import load_dotenv
 import os
-import base64, json, os, pathlib, requests
+from pathlib import Path
+from urllib.request import Request, urlopen
 
+from dotenv import load_dotenv
 
 # Request data goes here
 # The example below assumes JSON formatting which may be updated
@@ -12,7 +13,7 @@ import base64, json, os, pathlib, requests
 # https://docs.microsoft.com/azure/machine-learning/how-to-deploy-advanced-entry-script
 load_dotenv()  # Load environment variables from a .env file
 
-audio_path = pathlib.Path(
+audio_path = Path(
     "/Users/karinaassiniandreatta/Documents/06 microsoft_codes/azuresamples/whisper-fine-tuning/src/core/create_data/matis/train_data/audio2.ogg"
 )
 audio_b64 = base64.b64encode(audio_path.read_bytes()).decode("utf-8")
@@ -43,10 +44,10 @@ headers = {
     "Authorization": ("Bearer " + api_key),
 }
 
-req = urllib.request.Request(url, body, headers)
+req = Request(url, body, headers)
 
 try:
-    response = urllib.request.urlopen(req)
+    response = urlopen(req)
     raw_text = response.read().decode("utf-8")
     payload = json.loads(raw_text)
 

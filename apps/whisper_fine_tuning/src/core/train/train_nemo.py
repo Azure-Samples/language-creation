@@ -16,9 +16,7 @@ from omegaconf import OmegaConf
 logger = logging.getLogger(__name__)
 
 try:
-    from nemo.collections.common.parts.mixins.adapter_mixins import (
-        LoraConfig as NemoLoraConfig,
-    )
+    from nemo.collections.common.parts.mixins.adapter_mixins import LoraConfig as NemoLoraConfig
 except ImportError:
     NemoLoraConfig = None
 

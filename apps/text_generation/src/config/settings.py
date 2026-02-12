@@ -12,7 +12,7 @@ Examples
 >>> os.environ.pop("AZURE_SEARCH_INDEX", None)
 >>> os.environ.pop("PDF_INDEX_NAME", None)
 >>> from config.settings import AzureSearchSettings
->>> AzureSearchSettings().index_name 
+>>> AzureSearchSettings().index_name
 'pdf-index-v2'
 >>> os.environ['AZURE_SEARCH_INDEX'] = 'my-index'
 >>> AzureSearchSettings().index_name
@@ -21,10 +21,11 @@ Examples
 """
 
 from __future__ import annotations
+
 import os
 
-from pydantic_settings import BaseSettings
 from pydantic import Field
+from pydantic_settings import BaseSettings
 
 
 class AzureSearchSettings(BaseSettings):
@@ -58,11 +59,17 @@ class AzureSearchSettings(BaseSettings):
     >>> os.environ.pop('AZURE_SEARCH_INDEX', None)
     """
 
-    endpoint: str = Field(default_factory=lambda: os.getenv("AZURE_AI_SEARCH_ENDPOINT", ""))
-    index_name: str = Field(
-        default_factory=lambda: os.getenv("AZURE_SEARCH_INDEX", os.getenv("PDF_INDEX_NAME", "pdf-index-v2"))
+    endpoint: str = Field(
+        default_factory=lambda: os.getenv("AZURE_AI_SEARCH_ENDPOINT", "")
     )
-    azure_search_key: str = Field(default_factory=lambda: os.getenv("AZURE_AI_SEARCH_KEY", ""))
+    index_name: str = Field(
+        default_factory=lambda: os.getenv(
+            "AZURE_SEARCH_INDEX", os.getenv("PDF_INDEX_NAME", "pdf-index-v2")
+        )
+    )
+    azure_search_key: str = Field(
+        default_factory=lambda: os.getenv("AZURE_AI_SEARCH_KEY", "")
+    )
     embedding_vectorizer_endpoint: str = Field(
         default_factory=lambda: os.getenv("AZURE_OPENAI_ENDPOINT", "")
     )
@@ -103,7 +110,9 @@ class AzureFoundrySettings(BaseSettings):
     """
 
     openai_endpoint: str = Field(
-        default_factory=lambda: os.getenv("AZURE_OPENAI_ENDPOINT", os.getenv("AZURE_FOUNDRY_URL", ""))
+        default_factory=lambda: os.getenv(
+            "AZURE_OPENAI_ENDPOINT", os.getenv("AZURE_FOUNDRY_URL", "")
+        )
     )
     foundry_endpoint: str = Field(
         default_factory=lambda: os.getenv("AZURE_FOUNDRY_URL", "")
@@ -145,19 +154,31 @@ class BlobConfig(BaseSettings):
     >>> os.environ.pop('AZURE_BLOB_CONTAINER_SOURCE', None)
     """
 
-    account_url: str = Field(default_factory=lambda: os.getenv("AZURE_STORAGE_ACCOUNT_URL", ""))
-    container_name: str = Field(default_factory=lambda: os.getenv("AZURE_BLOB_CONTAINER_SOURCE", "pdf-source"))
-    artifacts_container: str = Field(default_factory=lambda: os.getenv("AZURE_BLOB_CONTAINER_ARTIFACTS", "artifacts"))
+    account_url: str = Field(
+        default_factory=lambda: os.getenv("AZURE_STORAGE_ACCOUNT_URL", "")
+    )
+    container_name: str = Field(
+        default_factory=lambda: os.getenv("AZURE_BLOB_CONTAINER_SOURCE", "pdf-source")
+    )
+    artifacts_container: str = Field(
+        default_factory=lambda: os.getenv("AZURE_BLOB_CONTAINER_ARTIFACTS", "artifacts")
+    )
 
 
 class CosmosSettings(BaseSettings):
     """Configuration for Azure Cosmos DB persistence."""
 
     endpoint: str = Field(default_factory=lambda: os.getenv("COSMOS_DB_ENDPOINT", ""))
-    database_name: str = Field(default_factory=lambda: os.getenv("COSMOS_DATABASE_ORIGINAL", ""))
-    container_name: str = Field(default_factory=lambda: os.getenv("COSMOS_CONTAINER", ""))
+    database_name: str = Field(
+        default_factory=lambda: os.getenv("COSMOS_DATABASE_ORIGINAL", "")
+    )
+    container_name: str = Field(
+        default_factory=lambda: os.getenv("COSMOS_CONTAINER", "")
+    )
     key: str = Field(default_factory=lambda: os.getenv("COSMOS_DB_KEY", ""))
-    partition_key: str = Field(default_factory=lambda: os.getenv("COSMOS_PARTITION_KEY", ""))
+    partition_key: str = Field(
+        default_factory=lambda: os.getenv("COSMOS_PARTITION_KEY", "")
+    )
 
 
 class AppSettings(BaseSettings):
@@ -191,8 +212,14 @@ class AppSettings(BaseSettings):
     foundry: AzureFoundrySettings = Field(default_factory=AzureFoundrySettings)
     storage: BlobConfig = Field(default_factory=BlobConfig)
     cosmos: CosmosSettings = Field(default_factory=CosmosSettings)
-    embedding_dimensions: int = Field(default_factory=lambda: int(os.getenv("AZURE_OPENAI_EMBEDDING_DIMENSIONS", 1536)))
-    azure_foundry_key: str = Field(default_factory=lambda: os.getenv("AZURE_FOUNDRY_KEY", ""))
+    embedding_dimensions: int = Field(
+        default_factory=lambda: int(
+            os.getenv("AZURE_OPENAI_EMBEDDING_DIMENSIONS", 1536)
+        )
+    )
+    azure_foundry_key: str = Field(
+        default_factory=lambda: os.getenv("AZURE_FOUNDRY_KEY", "")
+    )
 
     class Config:
         env_prefix = ""  # explicit field env names

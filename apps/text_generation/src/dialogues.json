@@ -1,487 +1,487 @@
-[  
-  {  
-    "id": "1.1",  
-    "ator": "Atendente",  
-    "fala": "Olá! Estou aqui para te ajudar com seu atendimento bancário. Como posso ajudar?"  
-  },  
-  {  
-    "id": "1.2",  
-    "ator": "Cliente",  
-    "fala": "Quero acessar minha conta e verificar meu saldo."  
-  },  
-  {  
-    "id": "1.3",  
-    "ator": "Atendente",  
-    "fala": "Entendido! Por favor, vá até o terminal de autoatendimento para iniciar o processo."  
-  },  
-  {  
-    "id": "2.1",  
-    "ator": "IA",  
-    "fala": "Por favor, coloque seu dedo no leitor biométrico para identificarmos sua conta."  
-  },  
-  {  
-    "id": "2.2",  
-    "ator": "Cliente",  
-    "fala": "Tudo bem, já fiz isso."  
-  },  
-  {  
-    "id": "2.3",  
-    "ator": "IA",  
-    "fala": "Identificação concluída. Sua conta está ativa e funcionando normalmente."  
-  },  
-  {  
-    "id": "2.4",  
-    "ator": "IA",  
-    "fala": "Deseja consultar seu saldo ou acessar outro serviço?"  
-  },  
-  {  
-    "id": "2.5",  
-    "ator": "Cliente",  
-    "fala": "Quero ver meu saldo e saber se há algum problema com minha conta."  
-  },  
-  {  
-    "id": "3.1",  
-    "ator": "IA",  
-    "fala": "Seu saldo atual é de R$ 2.000,00. Não há problemas com sua conta."  
-  },  
-  {  
-    "id": "3.2",  
-    "ator": "Cliente",  
-    "fala": "Ótimo! Posso ver os depósitos dos últimos três meses?"  
-  },  
-  {  
-    "id": "3.3",  
-    "ator": "IA",  
-    "fala": "Sim, os depósitos estão disponíveis na tela. Deseja imprimir o extrato?"  
-  },  
-  {  
-    "id": "3.4",  
-    "ator": "Cliente",  
-    "fala": "Sim, quero imprimir o extrato."  
-  },  
-  {  
-    "id": "3.5",  
-    "ator": "IA",  
-    "fala": "Extrato impresso. Precisa de mais alguma coisa?"  
-  },  
-  {  
-    "id": "4.1",  
-    "ator": "Cliente",  
-    "fala": "Meu cartão está com problema. Como faço para resolver isso?"  
-  },  
-  {  
-    "id": "4.2",  
-    "ator": "IA",  
-    "fala": "Seu cartão foi bloqueado. Deseja solicitar um novo cartão?"  
-  },  
-  {  
-    "id": "4.3",  
-    "ator": "Cliente",  
-    "fala": "Sim, quero pedir um novo cartão."  
-  },  
-  {  
-    "id": "4.4",  
-    "ator": "IA",  
-    "fala": "Novo cartão solicitado com sucesso. O comprovante será enviado por SMS."  
-  },  
-  {  
-    "id": "4.5",  
-    "ator": "Cliente",  
-    "fala": "Obrigado! Isso resolve meu problema."  
-  },  
-  {  
-    "id": "5.1",  
-    "ator": "IA",  
-    "fala": "Seu cadastro está incompleto. Precisamos atualizá-lo."  
-  },  
-  {  
-    "id": "5.2",  
-    "ator": "Cliente",  
-    "fala": "Ok, quero atualizar meus dados agora."  
-  },  
-  {  
-    "id": "5.3",  
-    "ator": "IA",  
-    "fala": "Por favor, insira os documentos necessários no leitor do terminal."  
-  },  
-  {  
-    "id": "5.4",  
-    "ator": "Cliente",  
-    "fala": "Já enviei os documentos. O que mais preciso fazer?"  
-  },  
-  {  
-    "id": "5.5",  
-    "ator": "IA",  
-    "fala": "Cadastro atualizado com sucesso. Precisa de mais alguma coisa?"  
-  },  
-  {  
-    "id": "6.1",  
-    "ator": "Cliente",  
-    "fala": "Minha conta está bloqueada. Como faço para desbloqueá-la?"  
-  },  
-  {  
-    "id": "6.2",  
-    "ator": "IA",  
-    "fala": "Sua conta está bloqueada por falta de atualização cadastral. Deseja realizar a atualização agora?"  
-  },  
-  {  
-    "id": "6.3",  
-    "ator": "Cliente",  
-    "fala": "Sim, quero desbloquear minha conta."  
-  },  
-  {  
-    "id": "6.4",  
-    "ator": "IA",  
-    "fala": "Atualização concluída. Sua conta foi desbloqueada e está ativa."  
-  },  
-  {  
-    "id": "6.5",  
-    "ator": "Cliente",  
-    "fala": "Obrigado! Agora posso acessar minha conta normalmente."  
-  },  
-  {  
-    "id": "7.1",  
-    "ator": "Cliente",  
-    "fala": "Preciso trocar minha senha. Não lembro mais a atual."  
-  },  
-  {  
-    "id": "7.2",  
-    "ator": "Gerente",  
-    "fala": "Olá! Vamos iniciar o processo para troca de senha agora."  
-  },  
-  {  
-    "id": "7.3",  
-    "ator": "Cliente",  
-    "fala": "Por favor, me ajude com as instruções para gerar uma nova senha."  
-  },  
-  {  
-    "id": "7.4",  
-    "ator": "Gerente",  
-    "fala": "As instruções para a troca de senha estão na tela. Siga os passos indicados."  
-  },  
-  {  
-    "id": "7.5",  
-    "ator": "Cliente",  
-    "fala": "Já consegui trocar a senha. Obrigado pela ajuda!"  
-  },  
-  {  
-    "id": "8.1",  
-    "ator": "IA",  
-    "fala": "Você já acessou o aplicativo Caixa Tem hoje? Ele pode facilitar seu acesso aos serviços bancários."  
-  },  
-  {  
-    "id": "8.2",  
-    "ator": "Cliente",  
-    "fala": "Não, ainda não. Preciso de ajuda para instalar o aplicativo."  
-  },  
-  {  
-    "id": "8.3",  
-    "ator": "IA",  
-    "fala": "Vamos começar a instalação do aplicativo Caixa Tem. Está pronto para iniciar?"  
-  },  
-  {  
-    "id": "8.4",  
-    "ator": "Cliente",  
-    "fala": "Sim, por favor. Quero instalar o aplicativo agora."  
-  },  
-  {  
-    "id": "8.5",  
-    "ator": "IA",  
-    "fala": "Aplicativo instalado com sucesso. Você pode acessar seu saldo e benefícios diretamente pelo celular."  
-  },  
-  {  
-    "id": "9.1",  
-    "ator": "Cliente",  
-    "fala": "Meu benefício do Bolsa Família está bloqueado. Como faço para desbloqueá-lo?"  
-  },  
-  {  
-    "id": "9.2",  
-    "ator": "IA",  
-    "fala": "Seu benefício está bloqueado por falta de atualização cadastral. Deseja realizar a atualização?"  
-  },  
-  {  
-    "id": "9.3",  
-    "ator": "Cliente",  
-    "fala": "Sim, quero atualizar meu cadastro para desbloquear o benefício."  
-  },  
-  {  
-    "id": "9.4",  
-    "ator": "IA",  
-    "fala": "Atualização concluída. Seu benefício já está disponível para saque."  
-  },  
-  {  
-    "id": "9.5",  
-    "ator": "Cliente",  
-    "fala": "Obrigado! Isso resolve meu problema."  
-  },  
-  {  
-    "id": "10.1",  
-    "ator": "IA",  
-    "fala": "O Auxílio Gás será pago na próxima semana. Deseja verificar o valor ou a data de pagamento?"  
-  },  
-  {  
-    "id": "10.2",  
-    "ator": "Cliente",  
-    "fala": "Sim, quero confirmar o valor e a data de pagamento."  
-  },  
-  {  
-    "id": "10.3",  
-    "ator": "IA",  
-    "fala": "O valor do Auxílio Gás será de R$ 120,00 e estará disponível para saque a partir do dia 15 deste mês."  
-  },  
-  {  
-    "id": "10.4",  
-    "ator": "Cliente",  
-    "fala": "Obrigado por confirmar! Isso me ajuda bastante."  
-  },  
-  {  
-    "id": "10.5",  
-    "ator": "IA",  
-    "fala": "Por nada! Caso precise de mais informações, estou à disposição."  
+[
+  {
+    "id": "1.1",
+    "ator": "Atendente",
+    "fala": "Olá! Estou aqui para te ajudar com seu atendimento bancário. Como posso ajudar?"
   },
-  {  
-    "id": "11.1",  
-    "ator": "Cliente",  
-    "fala": "Olá, estou com dúvidas sobre como abrir uma conta poupança. Pode me ajudar?"  
-  },  
-  {  
-    "id": "11.2",  
-    "ator": "Atendente",  
-    "fala": "Claro! Você deseja abrir uma conta poupança agora?"  
-  },  
-  {  
-    "id": "11.3",  
-    "ator": "Cliente",  
-    "fala": "Sim, quero saber como funciona o processo."  
-  },  
-  {  
-    "id": "11.4",  
-    "ator": "Atendente",  
-    "fala": "Por favor, insira seus documentos no leitor do terminal para iniciar a abertura da conta poupança."  
-  },  
-  {  
-    "id": "11.5",  
-    "ator": "Cliente",  
-    "fala": "Ok, estou enviando os documentos agora."  
-  },  
-  {  
-    "id": "11.6",  
-    "ator": "IA",  
-    "fala": "Os documentos foram recebidos. Sua conta poupança será aberta em instantes."  
-  },  
-  {  
-    "id": "11.7",  
-    "ator": "Cliente",  
-    "fala": "Obrigado! Preciso de mais alguma coisa para finalizar?"  
-  },  
-  {  
-    "id": "11.8",  
-    "ator": "IA",  
-    "fala": "Não, está tudo certo. Sua conta poupança foi aberta com sucesso!"  
-  },  
-  {  
-    "id": "12.1",  
-    "ator": "Cliente",  
-    "fala": "Minha senha precisa ser trocada, mas estou com dúvidas. Pode me ajudar?"  
-  },  
-  {  
-    "id": "12.2",  
-    "ator": "Gerente",  
-    "fala": "Claro! Vamos iniciar o processo para troca de senha."  
-  },  
-  {  
-    "id": "12.3",  
-    "ator": "Cliente",  
-    "fala": "Obrigado! Quero entender como funciona a troca de senha."  
-  },  
-  {  
-    "id": "12.4",  
-    "ator": "Gerente",  
-    "fala": "Você receberá as instruções diretamente na tela. Basta seguir os passos para concluir a troca."  
-  },  
-  {  
-    "id": "12.5",  
-    "ator": "Cliente",  
-    "fala": "Ok, já finalizei a troca. Muito obrigado!"  
-  },  
-  {  
-    "id": "12.6",  
-    "ator": "Gerente",  
-    "fala": "Por nada! Se precisar de mais ajuda, estarei por aqui."  
-  },  
-  {  
-    "id": "13.1",  
-    "ator": "Cliente",  
-    "fala": "Perdi meu cartão e preciso resolver isso rápido. O que posso fazer?"  
-  },  
-  {  
-    "id": "13.2",  
-    "ator": "IA",  
-    "fala": "Entendido. Você deseja solicitar um novo cartão agora?"  
-  },  
-  {  
-    "id": "13.3",  
-    "ator": "Cliente",  
-    "fala": "Sim, por favor. Quero pedir um novo cartão."  
-  },  
-  {  
-    "id": "13.4",  
-    "ator": "IA",  
-    "fala": "Novo cartão solicitado com sucesso. O comprovante será enviado por SMS."  
-  },  
-  {  
-    "id": "13.5",  
-    "ator": "Cliente",  
-    "fala": "Muito obrigado! Isso resolve meu problema."  
-  },  
-  {  
-    "id": "14.1",  
-    "ator": "Cliente",  
-    "fala": "Quero saber se meus dados estão atualizados corretamente."  
-  },  
-  {  
-    "id": "14.2",  
-    "ator": "IA",  
-    "fala": "Verifiquei que seus dados estão atualizados. Precisa de mais alguma coisa?"  
-  },  
-  {  
-    "id": "14.3",  
-    "ator": "Cliente",  
-    "fala": "Ótimo! Posso consultar meus benefícios também?"  
-  },  
-  {  
-    "id": "14.4",  
-    "ator": "IA",  
-    "fala": "Sim, seus benefícios estão disponíveis e já foram depositados."  
-  },  
-  {  
-    "id": "14.5",  
-    "ator": "Cliente",  
-    "fala": "Obrigado pela confirmação!"  
-  },  
-  {  
-    "id": "15.1",  
-    "ator": "Cliente",  
-    "fala": "Minha conta está ativa, mas quero garantir que não há problemas. Pode verificar?"  
-  },  
-  {  
-    "id": "15.2",  
-    "ator": "IA",  
-    "fala": "Verifiquei que sua conta está ativa e funcionando normalmente. Tudo certo!"  
-  },  
-  {  
-    "id": "15.3",  
-    "ator": "Cliente",  
-    "fala": "Ótimo! Posso ver meu saldo também?"  
-  },  
-  {  
-    "id": "15.4",  
-    "ator": "IA",  
-    "fala": "Seu saldo atual é de R$ 3.200,00. Precisa de mais alguma coisa?"  
-  },  
-  {  
-    "id": "15.5",  
-    "ator": "Cliente",  
-    "fala": "Não, isso já resolve. Obrigado!"  
-  },  
-  {  
-    "id": "16.1",  
-    "ator": "Cliente",  
-    "fala": "Quero atualizar meu endereço. Como faço isso?"  
-  },  
-  {  
-    "id": "16.2",  
-    "ator": "IA",  
-    "fala": "Por favor, insira os documentos necessários no leitor do terminal para atualizar seu endereço."  
-  },  
-  {  
-    "id": "16.3",  
-    "ator": "Cliente",  
-    "fala": "Ok, estou enviando os documentos agora."  
-  },  
-  {  
-    "id": "16.4",  
-    "ator": "IA",  
-    "fala": "Atualização concluída. Seu endereço foi alterado com sucesso."  
-  },  
-  {  
-    "id": "16.5",  
-    "ator": "Cliente",  
-    "fala": "Obrigado! Isso resolve meu problema."  
-  },  
-  {  
-    "id": "17.1",  
-    "ator": "Cliente",  
-    "fala": "Quero saber o valor do meu benefício do Bolsa Família. Pode verificar?"  
-  },  
-  {  
-    "id": "17.2",  
-    "ator": "IA",  
-    "fala": "Seu benefício do Bolsa Família já foi depositado e o valor é de R$ 600,00."  
-  },  
-  {  
-    "id": "17.3",  
-    "ator": "Cliente",  
-    "fala": "Ótimo! Posso sacar o benefício agora?"  
-  },  
-  {  
-    "id": "17.4",  
-    "ator": "IA",  
-    "fala": "Sim, o benefício está liberado para saque. Precisa de mais alguma coisa?"  
-  },  
-  {  
-    "id": "17.5",  
-    "ator": "Cliente",  
-    "fala": "Não, obrigado pela ajuda!"  
-  },  
-  {  
-    "id": "18.1",  
-    "ator": "Cliente",  
-    "fala": "Quero imprimir o extrato da minha conta. É possível?"  
-  },  
-  {  
-    "id": "18.2",  
-    "ator": "IA",  
-    "fala": "Sim, o extrato está disponível na tela. Deseja imprimir agora?"  
-  },  
-  {  
-    "id": "18.3",  
-    "ator": "Cliente",  
-    "fala": "Sim, por favor. Quero o extrato impresso."  
-  },  
-  {  
-    "id": "18.4",  
-    "ator": "IA",  
-    "fala": "Extrato impresso com sucesso. Precisa de mais alguma coisa?"  
-  },  
-  {  
-    "id": "18.5",  
-    "ator": "Cliente",  
-    "fala": "Não, isso já resolve. Obrigado!"  
-  },  
-  {  
-    "id": "19.1",  
-    "ator": "Cliente",  
-    "fala": "Minha conta foi bloqueada por segurança. Como faço para desbloqueá-la?"  
-  },  
-  {  
-    "id": "19.2",  
-    "ator": "IA",  
-    "fala": "Sua conta foi bloqueada por falta de atualização cadastral. Deseja realizar a atualização agora?"  
-  },  
-  {  
-    "id": "19.3",  
-    "ator": "Cliente",  
-    "fala": "Sim, quero desbloquear minha conta."  
-  },  
-  {  
-    "id": "19.4",  
-    "ator": "IA",  
-    "fala": "Atualização concluída. Sua conta foi desbloqueada e está ativa."  
-  },  
-  {  
-    "id": "19.5",  
-    "ator": "Cliente",  
-    "fala": "Obrigado! Agora posso acessar minha conta normalmente."  
+  {
+    "id": "1.2",
+    "ator": "Cliente",
+    "fala": "Quero acessar minha conta e verificar meu saldo."
+  },
+  {
+    "id": "1.3",
+    "ator": "Atendente",
+    "fala": "Entendido! Por favor, vá até o terminal de autoatendimento para iniciar o processo."
+  },
+  {
+    "id": "2.1",
+    "ator": "IA",
+    "fala": "Por favor, coloque seu dedo no leitor biométrico para identificarmos sua conta."
+  },
+  {
+    "id": "2.2",
+    "ator": "Cliente",
+    "fala": "Tudo bem, já fiz isso."
+  },
+  {
+    "id": "2.3",
+    "ator": "IA",
+    "fala": "Identificação concluída. Sua conta está ativa e funcionando normalmente."
+  },
+  {
+    "id": "2.4",
+    "ator": "IA",
+    "fala": "Deseja consultar seu saldo ou acessar outro serviço?"
+  },
+  {
+    "id": "2.5",
+    "ator": "Cliente",
+    "fala": "Quero ver meu saldo e saber se há algum problema com minha conta."
+  },
+  {
+    "id": "3.1",
+    "ator": "IA",
+    "fala": "Seu saldo atual é de R$ 2.000,00. Não há problemas com sua conta."
+  },
+  {
+    "id": "3.2",
+    "ator": "Cliente",
+    "fala": "Ótimo! Posso ver os depósitos dos últimos três meses?"
+  },
+  {
+    "id": "3.3",
+    "ator": "IA",
+    "fala": "Sim, os depósitos estão disponíveis na tela. Deseja imprimir o extrato?"
+  },
+  {
+    "id": "3.4",
+    "ator": "Cliente",
+    "fala": "Sim, quero imprimir o extrato."
+  },
+  {
+    "id": "3.5",
+    "ator": "IA",
+    "fala": "Extrato impresso. Precisa de mais alguma coisa?"
+  },
+  {
+    "id": "4.1",
+    "ator": "Cliente",
+    "fala": "Meu cartão está com problema. Como faço para resolver isso?"
+  },
+  {
+    "id": "4.2",
+    "ator": "IA",
+    "fala": "Seu cartão foi bloqueado. Deseja solicitar um novo cartão?"
+  },
+  {
+    "id": "4.3",
+    "ator": "Cliente",
+    "fala": "Sim, quero pedir um novo cartão."
+  },
+  {
+    "id": "4.4",
+    "ator": "IA",
+    "fala": "Novo cartão solicitado com sucesso. O comprovante será enviado por SMS."
+  },
+  {
+    "id": "4.5",
+    "ator": "Cliente",
+    "fala": "Obrigado! Isso resolve meu problema."
+  },
+  {
+    "id": "5.1",
+    "ator": "IA",
+    "fala": "Seu cadastro está incompleto. Precisamos atualizá-lo."
+  },
+  {
+    "id": "5.2",
+    "ator": "Cliente",
+    "fala": "Ok, quero atualizar meus dados agora."
+  },
+  {
+    "id": "5.3",
+    "ator": "IA",
+    "fala": "Por favor, insira os documentos necessários no leitor do terminal."
+  },
+  {
+    "id": "5.4",
+    "ator": "Cliente",
+    "fala": "Já enviei os documentos. O que mais preciso fazer?"
+  },
+  {
+    "id": "5.5",
+    "ator": "IA",
+    "fala": "Cadastro atualizado com sucesso. Precisa de mais alguma coisa?"
+  },
+  {
+    "id": "6.1",
+    "ator": "Cliente",
+    "fala": "Minha conta está bloqueada. Como faço para desbloqueá-la?"
+  },
+  {
+    "id": "6.2",
+    "ator": "IA",
+    "fala": "Sua conta está bloqueada por falta de atualização cadastral. Deseja realizar a atualização agora?"
+  },
+  {
+    "id": "6.3",
+    "ator": "Cliente",
+    "fala": "Sim, quero desbloquear minha conta."
+  },
+  {
+    "id": "6.4",
+    "ator": "IA",
+    "fala": "Atualização concluída. Sua conta foi desbloqueada e está ativa."
+  },
+  {
+    "id": "6.5",
+    "ator": "Cliente",
+    "fala": "Obrigado! Agora posso acessar minha conta normalmente."
+  },
+  {
+    "id": "7.1",
+    "ator": "Cliente",
+    "fala": "Preciso trocar minha senha. Não lembro mais a atual."
+  },
+  {
+    "id": "7.2",
+    "ator": "Gerente",
+    "fala": "Olá! Vamos iniciar o processo para troca de senha agora."
+  },
+  {
+    "id": "7.3",
+    "ator": "Cliente",
+    "fala": "Por favor, me ajude com as instruções para gerar uma nova senha."
+  },
+  {
+    "id": "7.4",
+    "ator": "Gerente",
+    "fala": "As instruções para a troca de senha estão na tela. Siga os passos indicados."
+  },
+  {
+    "id": "7.5",
+    "ator": "Cliente",
+    "fala": "Já consegui trocar a senha. Obrigado pela ajuda!"
+  },
+  {
+    "id": "8.1",
+    "ator": "IA",
+    "fala": "Você já acessou o aplicativo Caixa Tem hoje? Ele pode facilitar seu acesso aos serviços bancários."
+  },
+  {
+    "id": "8.2",
+    "ator": "Cliente",
+    "fala": "Não, ainda não. Preciso de ajuda para instalar o aplicativo."
+  },
+  {
+    "id": "8.3",
+    "ator": "IA",
+    "fala": "Vamos começar a instalação do aplicativo Caixa Tem. Está pronto para iniciar?"
+  },
+  {
+    "id": "8.4",
+    "ator": "Cliente",
+    "fala": "Sim, por favor. Quero instalar o aplicativo agora."
+  },
+  {
+    "id": "8.5",
+    "ator": "IA",
+    "fala": "Aplicativo instalado com sucesso. Você pode acessar seu saldo e benefícios diretamente pelo celular."
+  },
+  {
+    "id": "9.1",
+    "ator": "Cliente",
+    "fala": "Meu benefício do Bolsa Família está bloqueado. Como faço para desbloqueá-lo?"
+  },
+  {
+    "id": "9.2",
+    "ator": "IA",
+    "fala": "Seu benefício está bloqueado por falta de atualização cadastral. Deseja realizar a atualização?"
+  },
+  {
+    "id": "9.3",
+    "ator": "Cliente",
+    "fala": "Sim, quero atualizar meu cadastro para desbloquear o benefício."
+  },
+  {
+    "id": "9.4",
+    "ator": "IA",
+    "fala": "Atualização concluída. Seu benefício já está disponível para saque."
+  },
+  {
+    "id": "9.5",
+    "ator": "Cliente",
+    "fala": "Obrigado! Isso resolve meu problema."
+  },
+  {
+    "id": "10.1",
+    "ator": "IA",
+    "fala": "O Auxílio Gás será pago na próxima semana. Deseja verificar o valor ou a data de pagamento?"
+  },
+  {
+    "id": "10.2",
+    "ator": "Cliente",
+    "fala": "Sim, quero confirmar o valor e a data de pagamento."
+  },
+  {
+    "id": "10.3",
+    "ator": "IA",
+    "fala": "O valor do Auxílio Gás será de R$ 120,00 e estará disponível para saque a partir do dia 15 deste mês."
+  },
+  {
+    "id": "10.4",
+    "ator": "Cliente",
+    "fala": "Obrigado por confirmar! Isso me ajuda bastante."
+  },
+  {
+    "id": "10.5",
+    "ator": "IA",
+    "fala": "Por nada! Caso precise de mais informações, estou à disposição."
+  },
+  {
+    "id": "11.1",
+    "ator": "Cliente",
+    "fala": "Olá, estou com dúvidas sobre como abrir uma conta poupança. Pode me ajudar?"
+  },
+  {
+    "id": "11.2",
+    "ator": "Atendente",
+    "fala": "Claro! Você deseja abrir uma conta poupança agora?"
+  },
+  {
+    "id": "11.3",
+    "ator": "Cliente",
+    "fala": "Sim, quero saber como funciona o processo."
+  },
+  {
+    "id": "11.4",
+    "ator": "Atendente",
+    "fala": "Por favor, insira seus documentos no leitor do terminal para iniciar a abertura da conta poupança."
+  },
+  {
+    "id": "11.5",
+    "ator": "Cliente",
+    "fala": "Ok, estou enviando os documentos agora."
+  },
+  {
+    "id": "11.6",
+    "ator": "IA",
+    "fala": "Os documentos foram recebidos. Sua conta poupança será aberta em instantes."
+  },
+  {
+    "id": "11.7",
+    "ator": "Cliente",
+    "fala": "Obrigado! Preciso de mais alguma coisa para finalizar?"
+  },
+  {
+    "id": "11.8",
+    "ator": "IA",
+    "fala": "Não, está tudo certo. Sua conta poupança foi aberta com sucesso!"
+  },
+  {
+    "id": "12.1",
+    "ator": "Cliente",
+    "fala": "Minha senha precisa ser trocada, mas estou com dúvidas. Pode me ajudar?"
+  },
+  {
+    "id": "12.2",
+    "ator": "Gerente",
+    "fala": "Claro! Vamos iniciar o processo para troca de senha."
+  },
+  {
+    "id": "12.3",
+    "ator": "Cliente",
+    "fala": "Obrigado! Quero entender como funciona a troca de senha."
+  },
+  {
+    "id": "12.4",
+    "ator": "Gerente",
+    "fala": "Você receberá as instruções diretamente na tela. Basta seguir os passos para concluir a troca."
+  },
+  {
+    "id": "12.5",
+    "ator": "Cliente",
+    "fala": "Ok, já finalizei a troca. Muito obrigado!"
+  },
+  {
+    "id": "12.6",
+    "ator": "Gerente",
+    "fala": "Por nada! Se precisar de mais ajuda, estarei por aqui."
+  },
+  {
+    "id": "13.1",
+    "ator": "Cliente",
+    "fala": "Perdi meu cartão e preciso resolver isso rápido. O que posso fazer?"
+  },
+  {
+    "id": "13.2",
+    "ator": "IA",
+    "fala": "Entendido. Você deseja solicitar um novo cartão agora?"
+  },
+  {
+    "id": "13.3",
+    "ator": "Cliente",
+    "fala": "Sim, por favor. Quero pedir um novo cartão."
+  },
+  {
+    "id": "13.4",
+    "ator": "IA",
+    "fala": "Novo cartão solicitado com sucesso. O comprovante será enviado por SMS."
+  },
+  {
+    "id": "13.5",
+    "ator": "Cliente",
+    "fala": "Muito obrigado! Isso resolve meu problema."
+  },
+  {
+    "id": "14.1",
+    "ator": "Cliente",
+    "fala": "Quero saber se meus dados estão atualizados corretamente."
+  },
+  {
+    "id": "14.2",
+    "ator": "IA",
+    "fala": "Verifiquei que seus dados estão atualizados. Precisa de mais alguma coisa?"
+  },
+  {
+    "id": "14.3",
+    "ator": "Cliente",
+    "fala": "Ótimo! Posso consultar meus benefícios também?"
+  },
+  {
+    "id": "14.4",
+    "ator": "IA",
+    "fala": "Sim, seus benefícios estão disponíveis e já foram depositados."
+  },
+  {
+    "id": "14.5",
+    "ator": "Cliente",
+    "fala": "Obrigado pela confirmação!"
+  },
+  {
+    "id": "15.1",
+    "ator": "Cliente",
+    "fala": "Minha conta está ativa, mas quero garantir que não há problemas. Pode verificar?"
+  },
+  {
+    "id": "15.2",
+    "ator": "IA",
+    "fala": "Verifiquei que sua conta está ativa e funcionando normalmente. Tudo certo!"
+  },
+  {
+    "id": "15.3",
+    "ator": "Cliente",
+    "fala": "Ótimo! Posso ver meu saldo também?"
+  },
+  {
+    "id": "15.4",
+    "ator": "IA",
+    "fala": "Seu saldo atual é de R$ 3.200,00. Precisa de mais alguma coisa?"
+  },
+  {
+    "id": "15.5",
+    "ator": "Cliente",
+    "fala": "Não, isso já resolve. Obrigado!"
+  },
+  {
+    "id": "16.1",
+    "ator": "Cliente",
+    "fala": "Quero atualizar meu endereço. Como faço isso?"
+  },
+  {
+    "id": "16.2",
+    "ator": "IA",
+    "fala": "Por favor, insira os documentos necessários no leitor do terminal para atualizar seu endereço."
+  },
+  {
+    "id": "16.3",
+    "ator": "Cliente",
+    "fala": "Ok, estou enviando os documentos agora."
+  },
+  {
+    "id": "16.4",
+    "ator": "IA",
+    "fala": "Atualização concluída. Seu endereço foi alterado com sucesso."
+  },
+  {
+    "id": "16.5",
+    "ator": "Cliente",
+    "fala": "Obrigado! Isso resolve meu problema."
+  },
+  {
+    "id": "17.1",
+    "ator": "Cliente",
+    "fala": "Quero saber o valor do meu benefício do Bolsa Família. Pode verificar?"
+  },
+  {
+    "id": "17.2",
+    "ator": "IA",
+    "fala": "Seu benefício do Bolsa Família já foi depositado e o valor é de R$ 600,00."
+  },
+  {
+    "id": "17.3",
+    "ator": "Cliente",
+    "fala": "Ótimo! Posso sacar o benefício agora?"
+  },
+  {
+    "id": "17.4",
+    "ator": "IA",
+    "fala": "Sim, o benefício está liberado para saque. Precisa de mais alguma coisa?"
+  },
+  {
+    "id": "17.5",
+    "ator": "Cliente",
+    "fala": "Não, obrigado pela ajuda!"
+  },
+  {
+    "id": "18.1",
+    "ator": "Cliente",
+    "fala": "Quero imprimir o extrato da minha conta. É possível?"
+  },
+  {
+    "id": "18.2",
+    "ator": "IA",
+    "fala": "Sim, o extrato está disponível na tela. Deseja imprimir agora?"
+  },
+  {
+    "id": "18.3",
+    "ator": "Cliente",
+    "fala": "Sim, por favor. Quero o extrato impresso."
+  },
+  {
+    "id": "18.4",
+    "ator": "IA",
+    "fala": "Extrato impresso com sucesso. Precisa de mais alguma coisa?"
+  },
+  {
+    "id": "18.5",
+    "ator": "Cliente",
+    "fala": "Não, isso já resolve. Obrigado!"
+  },
+  {
+    "id": "19.1",
+    "ator": "Cliente",
+    "fala": "Minha conta foi bloqueada por segurança. Como faço para desbloqueá-la?"
+  },
+  {
+    "id": "19.2",
+    "ator": "IA",
+    "fala": "Sua conta foi bloqueada por falta de atualização cadastral. Deseja realizar a atualização agora?"
+  },
+  {
+    "id": "19.3",
+    "ator": "Cliente",
+    "fala": "Sim, quero desbloquear minha conta."
+  },
+  {
+    "id": "19.4",
+    "ator": "IA",
+    "fala": "Atualização concluída. Sua conta foi desbloqueada e está ativa."
+  },
+  {
+    "id": "19.5",
+    "ator": "Cliente",
+    "fala": "Obrigado! Agora posso acessar minha conta normalmente."
   }
-]  
+]

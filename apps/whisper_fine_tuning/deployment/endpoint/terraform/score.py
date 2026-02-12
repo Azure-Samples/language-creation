@@ -57,8 +57,8 @@ def run(raw_data):
                 continue
             audio_bytes = base64.b64decode(audio_b64)
             # Convert bytes to numpy array (float32 PCM, 16kHz expected for Whisper)
-            import numpy as np
             import io
+
             import soundfile as sf
 
             audio_array, _ = sf.read(io.BytesIO(audio_bytes), dtype="float32")

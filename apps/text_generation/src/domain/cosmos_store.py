@@ -5,8 +5,8 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Optional, Type
 
-from src.config.settings import CosmosSettings
 from src import logger
+from src.config.settings import CosmosSettings
 
 
 class CosmosPersistenceError(RuntimeError):
@@ -30,16 +30,28 @@ class CosmosDocumentStore:
         async with self._lock:
             if self._container is not None:
                 return self._container
-            if not self.settings.endpoint or not self.settings.database_name or not self.settings.container_name:
+            if (
+                not self.settings.endpoint
+                or not self.settings.database_name
+                or not self.settings.container_name
+            ):
                 raise CosmosPersistenceError("Cosmos DB configuration is incomplete.")
             CosmosClient, cosmos_error_cls = self._import_cosmos_sdk()
             credential = self.credential or self._resolve_default_credential()
-            self._client = CosmosClient(url=self.settings.endpoint, credential=credential)
+            self._client = CosmosClient(
+                url=self.settings.endpoint, credential=credential
+            )
             self._cosmos_error_cls = cosmos_error_cls
-            database_client = self._client.get_database_client(self.settings.database_name)
-            self._container = database_client.get_container_client(self.settings.container_name)
+            database_client = self._client.get_database_client(
+                self.settings.database_name
+            )
+            self._container = database_client.get_container_client(
+                self.settings.container_name
+            )
             logger.debug(
-                "Initialized Cosmos DB container '%s/%s'", self.settings.database_name, self.settings.container_name
+                "Initialized Cosmos DB container '%s/%s'",
+                self.settings.database_name,
+                self.settings.container_name,
             )
         return self._container
 
@@ -66,7 +78,8 @@ class CosmosDocumentStore:
         # prompts are disabled so long-running ingest jobs do not stall waiting
         # for user input.
         credential = DefaultAzureCredential(
-            exclude_interactive_browser_credential=True, exclude_cached_token_credential=True
+            exclude_interactive_browser_credential=True,
+            exclude_cached_token_credential=True,
         )
         logger.debug(
             "Initialized DefaultAzureCredential for Cosmos access (CLI context preferred)"
@@ -76,13 +89,17 @@ class CosmosDocumentStore:
     async def save_document(self, document: dict[str, Any]) -> str:
         container: Any = await self._get_container()
         payload = dict(document)
-        payload.setdefault("id", document.get("id") or document.get("document_id") or uuid.uuid4().hex)
+        payload.setdefault(
+            "id", document.get("id") or document.get("document_id") or uuid.uuid4().hex
+        )
         try:
             await container.upsert_item(payload)
         except Exception as exc:  # pragma: no cover - network dependent
             if self._cosmos_error_cls and isinstance(exc, self._cosmos_error_cls):
                 logger.error("Failed to persist ingest snapshot in Cosmos DB: %s", exc)
-                raise CosmosPersistenceError("Failed to persist ingest snapshot") from exc
+                raise CosmosPersistenceError(
+                    "Failed to persist ingest snapshot"
+                ) from exc
             raise
         return payload["id"]
 
@@ -92,22 +109,28 @@ class CosmosDocumentStore:
             partition_key_value = document_id
             if self.settings.partition_key:
                 # If partition key path is provided (e.g., "/document_path"), best effort query.
-                if self.settings.partition_key.strip('/').lower() == 'id':
+                if self.settings.partition_key.strip("/").lower() == "id":
                     partition_key_value = document_id
                 else:
                     partition_key_value = None
             if partition_key_value is not None:
                 try:
-                    item = await container.read_item(item=document_id, partition_key=partition_key_value)
+                    item = await container.read_item(
+                        item=document_id, partition_key=partition_key_value
+                    )
                     return item
                 except Exception:
                     # Fallback to query below
                     pass
             query = "SELECT * FROM c WHERE c.id = @id"
-            results = container.read_all_items() if not hasattr(container, "query_items") else container.query_items(
-                query=query,
-                parameters=[{"name": "@id", "value": document_id}],
-                enable_cross_partition_query=True,
+            results = (
+                container.read_all_items()
+                if not hasattr(container, "query_items")
+                else container.query_items(
+                    query=query,
+                    parameters=[{"name": "@id", "value": document_id}],
+                    enable_cross_partition_query=True,
+                )
             )
             if hasattr(results, "__aiter__"):
                 async for item in results:  # type: ignore[attr-defined]
@@ -117,9 +140,17 @@ class CosmosDocumentStore:
                     return item
         except Exception as exc:  # pragma: no cover - network dependent
             if self._cosmos_error_cls and isinstance(exc, self._cosmos_error_cls):
-                logger.warning("Failed to load ingest snapshot %s from Cosmos DB: %s", document_id, exc)
+                logger.warning(
+                    "Failed to load ingest snapshot %s from Cosmos DB: %s",
+                    document_id,
+                    exc,
+                )
             else:
-                logger.debug("Non-Cosmos error while loading ingest snapshot %s: %s", document_id, exc)
+                logger.debug(
+                    "Non-Cosmos error while loading ingest snapshot %s: %s",
+                    document_id,
+                    exc,
+                )
         return None
 
     async def close(self) -> None:
@@ -134,16 +165,24 @@ class CosmosDocumentStore:
             self._cosmos_error_cls = None
 
 
-def make_cosmos_store(settings: Optional[CosmosSettings] = None) -> Optional[CosmosDocumentStore]:
+def make_cosmos_store(
+    settings: Optional[CosmosSettings] = None,
+) -> Optional[CosmosDocumentStore]:
     """Factory that builds a CosmosDocumentStore when configuration is present."""
 
     cosmos_settings = settings or CosmosSettings()
-    if not cosmos_settings.endpoint or not cosmos_settings.database_name or not cosmos_settings.container_name:
+    if (
+        not cosmos_settings.endpoint
+        or not cosmos_settings.database_name
+        or not cosmos_settings.container_name
+    ):
         logger.warning("Cosmos DB settings incomplete; skipping store creation")
         return None
     try:  # pragma: no cover - optional dependency
         __import__("azure.cosmos.aio")
     except ImportError:
-        logger.warning("azure-cosmos package not available; skipping Cosmos store creation")
+        logger.warning(
+            "azure-cosmos package not available; skipping Cosmos store creation"
+        )
         return None
     return CosmosDocumentStore(settings=cosmos_settings)
