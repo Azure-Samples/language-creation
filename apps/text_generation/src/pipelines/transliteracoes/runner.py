@@ -7,10 +7,10 @@ DB, and stores the accepted outputs alongside the evaluation payloads.
 
 from __future__ import annotations
 
-import os
-import re
 import asyncio
 import json
+import os
+import re
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -63,6 +63,7 @@ STOP_WORDS = {
     "biometria",
 }
 DEFAULT_LANGUAGE_DICTIONARY = ""
+
 
 class AgentTimeoutError(RuntimeError):
     """Raised when an agent run exceeds the maximum allowed duration."""
@@ -126,7 +127,9 @@ async def _resolve_references(
     except Exception as exc:  # pragma: no cover - network failure path
         LOGGER.debug("Busca falhou query=%s err=%s", query, exc)
         return await _resolve_references(tool, queries, limit, current, keys, index + 1)
-    return await _merge_references(tool, queries, limit, current, keys, results, index, 0)
+    return await _merge_references(
+        tool, queries, limit, current, keys, results, index, 0
+    )
 
 
 async def _merge_references(
@@ -141,7 +144,9 @@ async def _merge_references(
 ) -> List[Dict[str, Any]]:
     """Aplica deduplicação incremental das referências recuperadas, assegurando que apenas fontes relevantes alimentem o workflow."""
     if result_index >= len(results) or len(current) >= limit:
-        return await _resolve_references(tool, queries, limit, current, keys, query_index + 1)
+        return await _resolve_references(
+            tool, queries, limit, current, keys, query_index + 1
+        )
     doc = results[result_index] or {}
     key = (doc.get("file_name"), doc.get("page_number"))
     if key not in keys:
@@ -183,7 +188,9 @@ class FoundryChatAgent:
         self._agent_owned = agent_id is None
         self._poll_interval = max(poll_interval, 0.5)
         self._run_timeout = max(run_timeout, 60.0)
-        self._run_alert_threshold = min(max(run_alert_threshold, 0.0), self._run_timeout)
+        self._run_alert_threshold = min(
+            max(run_alert_threshold, 0.0), self._run_timeout
+        )
 
     async def generate(
         self,
@@ -353,14 +360,20 @@ class FoundryChatAgent:
             messages = await asyncio.to_thread(
                 lambda: list(self._client.agents.messages.list(thread_id=thread.id))
             )
-            assistant_text = self._extract_assistant_text(messages) or latest_assistant_text
+            assistant_text = (
+                self._extract_assistant_text(messages) or latest_assistant_text
+            )
             if not assistant_text:
                 raise RuntimeError("Resposta do agente vazia")
             try:
                 return _extract_json_block(assistant_text)
             except ValueError as exc:
-                LOGGER.error("[%s] saída não estruturada: %s", self._name, assistant_text[:200])
-                raise RuntimeError("Resposta do agente fora do formato esperado") from exc
+                LOGGER.error(
+                    "[%s] saída não estruturada: %s", self._name, assistant_text[:200]
+                )
+                raise RuntimeError(
+                    "Resposta do agente fora do formato esperado"
+                ) from exc
         finally:
             delete_thread = getattr(self._client.agents.threads, "delete", None)
             if callable(delete_thread):
@@ -504,6 +517,7 @@ class WorkflowState(ABC):
 @dataclass
 class TranslationWorkflow:
     """Coordena traduções, revisões e referências, controlando o ciclo que culmina na transliteração aceita ou rejeitada."""
+
     idioma: str
     dialogue: Dict[str, Any]
     translator: FoundryChatAgent
@@ -593,7 +607,9 @@ class TranslationWorkflow:
         """Avança para o próximo estado, garantindo que cada decisão seja aplicada na ordem correta para não distorcer o resultado."""
         if state is None:
             return
-        LOGGER.debug("dialogo=%s estado=%s", _sanitize_dialogue_id(self.dialogue), state.name)
+        LOGGER.debug(
+            "dialogo=%s estado=%s", _sanitize_dialogue_id(self.dialogue), state.name
+        )
         next_state = await state.run(self)
         await self._transition(next_state)
 
@@ -640,6 +656,7 @@ class TranslationWorkflow:
 
 class TranslatingState(WorkflowState):
     """Estado que solicita nova transliteração, determinando insumos iniciais que afetam todas as iterações subsequentes."""
+
     name = "traduzindo"
 
     async def run(self, context: TranslationWorkflow) -> Optional[WorkflowState]:
@@ -674,6 +691,7 @@ class TranslatingState(WorkflowState):
 
 class TranslatedState(WorkflowState):
     """Estado que avalia o texto traduzido, decidindo se deve ser aceito ou iterado novamente."""
+
     name = "traduzido"
 
     async def run(self, context: TranslationWorkflow) -> Optional[WorkflowState]:
@@ -701,6 +719,7 @@ class TranslatedState(WorkflowState):
 
 class RejectedState(WorkflowState):
     """Estado responsável por decidir retentativas, controlando limites para evitar resultados incompletos."""
+
     name = "rejeitado"
 
     async def run(self, context: TranslationWorkflow) -> Optional[WorkflowState]:
@@ -724,6 +743,7 @@ class RejectedState(WorkflowState):
 
 class AcceptedState(WorkflowState):
     """Estado terminal que consolida o resultado aprovado e o torna disponível para uso downstream."""
+
     name = "aceito"
 
     async def run(self, context: TranslationWorkflow) -> Optional[WorkflowState]:
@@ -797,7 +817,9 @@ async def _build_client(
         or settings.foundry.openai_endpoint
     )
     if not endpoint:
-        raise RuntimeError("Azure Foundry Project endpoint não configurado (defina PROJECT_ENDPOINT)")
+        raise RuntimeError(
+            "Azure Foundry Project endpoint não configurado (defina PROJECT_ENDPOINT)"
+        )
 
     credential = DefaultAzureCredential()
     project_client = AIProjectClient(endpoint=endpoint, credential=credential)
@@ -844,7 +866,9 @@ async def _build_client(
     return project_client, translator_agent, reviewer_agent, credential
 
 
-async def run_pipeline(idioma: str, settings: Optional[AppSettings] = None) -> List[Dict[str, Any]]:
+async def run_pipeline(
+    idioma: str, settings: Optional[AppSettings] = None
+) -> List[Dict[str, Any]]:
     """Executa o pipeline completo para um idioma, produzindo transliterações registradas que alimentam o produto final."""
     cfg = settings or load_settings()
     dialogues = _load_dialogues()
@@ -852,7 +876,9 @@ async def run_pipeline(idioma: str, settings: Optional[AppSettings] = None) -> L
         LOGGER.warning("Nenhum diálogo encontrado em %s", DIALOGUES_PATH)
         return []
 
-    project_client, translator_agent, reviewer_agent, azure_credential = await _build_client(cfg, idioma)
+    project_client, translator_agent, reviewer_agent, azure_credential = (
+        await _build_client(cfg, idioma)
+    )
 
     search_tool = AzureAISearchTool(
         cfg.search.endpoint,
@@ -875,7 +901,9 @@ async def run_pipeline(idioma: str, settings: Optional[AppSettings] = None) -> L
         try:
             result = await workflow.run()
         except Exception as exc:  # pragma: no cover - defensive logging
-            LOGGER.exception("Falha no diálogo %s: %s", _sanitize_dialogue_id(dialogue), exc)
+            LOGGER.exception(
+                "Falha no diálogo %s: %s", _sanitize_dialogue_id(dialogue), exc
+            )
             result = {
                 "dialogo": dialogue,
                 "idioma": idioma,
@@ -907,7 +935,9 @@ def _persist_outputs(results: List[Dict[str, Any]]) -> None:
     for result in results:
         dialogue = result.get("dialogo", {})
         dlg_id = _sanitize_dialogue_id(dialogue)
-        with open(OUTPUT_DIR / f"transliteration_{dlg_id}.json", "w", encoding="utf-8") as handle:
+        with open(
+            OUTPUT_DIR / f"transliteration_{dlg_id}.json", "w", encoding="utf-8"
+        ) as handle:
             json.dump(result, handle, ensure_ascii=False, indent=2)
     LOGGER.info("Resultados persistidos em %s", OUTPUT_DIR)
 

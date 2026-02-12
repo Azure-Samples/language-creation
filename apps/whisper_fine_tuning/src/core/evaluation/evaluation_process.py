@@ -34,8 +34,8 @@ def get_text(sample):
         return sample["transcription"]
     else:
         raise ValueError(
-            "Expected transcript column of either 'text', 'sentence', 'normalized_text' or 'transcript'. Got sample of "
-            ".join{sample.keys()}. Ensure a text column name is present in the dataset."
+            f"Expected transcript column of either 'text', 'sentence', 'normalized_text' or 'transcript'. "
+            f"Got sample with keys: {', '.join(sample.keys())}. Ensure a text column name is present in the dataset."
         )
 
 

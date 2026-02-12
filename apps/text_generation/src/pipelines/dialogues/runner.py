@@ -25,8 +25,12 @@ load_dotenv(find_dotenv())
 ROOT = Path(__file__).resolve().parents[4]
 SRC = ROOT / "text_generation" / "src"
 
-LOG_LEVEL = getattr(logging, os.getenv("DIALOGUE_LOG_LEVEL", "INFO").upper(), logging.INFO)
-logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+LOG_LEVEL = getattr(
+    logging, os.getenv("DIALOGUE_LOG_LEVEL", "INFO").upper(), logging.INFO
+)
+logging.basicConfig(
+    level=LOG_LEVEL, format="%(asctime)s %(levelname)s %(name)s %(message)s"
+)
 logger = logging.getLogger("dialogue_generation")
 
 
@@ -51,14 +55,18 @@ def build_kernel() -> sk.Kernel:
     if search_endpoint and search_index and search_key:
         plugins.append(AzureAISearchTool(search_endpoint, search_index, search_key))
     else:
-        logger.warning("Azure AI Search environment variables missing; Search plugin not registered.")
+        logger.warning(
+            "Azure AI Search environment variables missing; Search plugin not registered."
+        )
     for plugin in plugins:
         kernel.add_plugin(plugin, plugin.__class__.__name__)
     return kernel
 
 
 def create_agent(kernel: sk.Kernel, prompt: str) -> ChatCompletionAgent:
-    settings = kernel.get_prompt_execution_settings_from_service_id(service_id="default")
+    settings = kernel.get_prompt_execution_settings_from_service_id(
+        service_id="default"
+    )
     settings.function_choice_behavior = FunctionChoiceBehavior.Auto()
     return ChatCompletionAgent(
         kernel=kernel,
@@ -114,7 +122,9 @@ async def generate_dialogues(kernel: sk.Kernel, idioma: str) -> List[Dict[str, A
     }
     history = ChatHistory()
     history.add_message(
-        ChatMessageContent(role=AuthorRole.USER, content=json.dumps(payload, ensure_ascii=False))
+        ChatMessageContent(
+            role=AuthorRole.USER, content=json.dumps(payload, ensure_ascii=False)
+        )
     )
 
     response_text = ""

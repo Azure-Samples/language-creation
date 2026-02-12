@@ -95,7 +95,9 @@ async def test_synthesizer_merges_continuation() -> None:
 
 
 @pytest.mark.asyncio
-async def test_two_stage_indexer_orchestrates(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_two_stage_indexer_orchestrates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     chunk = AggregatedChunk(
         chunk_id="x",
         chunk_topic=["MORFOLOGIA"],

@@ -1,5 +1,5 @@
-import uuid
 import time
+import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -26,7 +26,7 @@ def get_reference_pdfs(data_dir: Path) -> list[str]:
     Returns:
         list[str]: Lista de nomes de arquivos PDF.
     """
-    return [p.name for p in data_dir.glob('*.pdf')]
+    return [p.name for p in data_dir.glob("*.pdf")]
 
 
 def derive_languages_from_filenames(pdf_files: list[str]) -> list[str]:
@@ -40,6 +40,6 @@ def derive_languages_from_filenames(pdf_files: list[str]) -> list[str]:
     """
     langs = set()
     for fn in pdf_files:
-        lang = fn.split('_')[0]
+        lang = fn.split("_")[0]
         langs.add(lang.capitalize())
     return sorted(langs)

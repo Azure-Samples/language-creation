@@ -7,7 +7,7 @@ from typing import Iterable, List
 
 from src.config.settings import AppSettings
 from src.domain.models import AggregatedChunk
-from src.ingest_data.chunking import InstructionalChunkSynthesizer, ChunkingModelClient
+from src.ingest_data.chunking import ChunkingModelClient, InstructionalChunkSynthesizer
 from src.ingest_data.document_reader import DocumentReader
 from src.ingest_data.repositories import CosmosChunkRepository
 from src.ingest_data.vector_indexer import SearchVectorIndexer
@@ -62,6 +62,8 @@ class TwoStageIndexer:
         return produced
 
 
-def run_two_stage_indexer(settings: AppSettings, pdf_paths: Iterable[str], *, language: str) -> List[AggregatedChunk]:
+def run_two_stage_indexer(
+    settings: AppSettings, pdf_paths: Iterable[str], *, language: str
+) -> List[AggregatedChunk]:
     indexer = TwoStageIndexer(settings, language=language)
     return asyncio.run(indexer.index(pdf_paths))
