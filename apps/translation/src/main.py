@@ -14,11 +14,8 @@ from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 
 from src import __app__, __version__, logger
-from .synthetization import (
-    AzureSpeechSynthesizer,
-    SynthesisConfig,
-    SynthesisParameters,
-)
+
+from .synthetization import AzureSpeechSynthesizer, SynthesisConfig, SynthesisParameters
 from .transcription import MLFlowTranscriptionService, load_transcription_locators
 from .translation import (
     AzureInferenceTranslationAgent,
@@ -64,7 +61,7 @@ class TranslationPayload(BaseModel):
             "example": {
                 "text": "Hello, how are you?",
                 "source_language": "en",
-                "target_language": "mtr"  # ISO or custom code for indigenous language
+                "target_language": "mtr",  # ISO or custom code for indigenous language
             }
         }
 
@@ -115,6 +112,7 @@ def _resolve_audio_media(audio_format: str) -> tuple[str, str]:
         return "ogg", "audio/ogg"
     return "bin", "application/octet-stream"
 
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -133,7 +131,9 @@ def get_translation_agent() -> AzureInferenceTranslationAgent:
 @lru_cache
 def get_transcription_service() -> MLFlowTranscriptionService:
     locators, default_locator = load_transcription_locators()
-    return MLFlowTranscriptionService(locators=locators, default_locator=default_locator)
+    return MLFlowTranscriptionService(
+        locators=locators, default_locator=default_locator
+    )
 
 
 @lru_cache
@@ -206,9 +206,15 @@ async def translate_text(payload: TranslationPayload) -> TranslationResponse:
     # Validate that the provided languages are among the allowed literals
     allowed_languages = {"pt-br", "mtr", "mtq"}
     if payload.source_language not in allowed_languages:
-        raise HTTPException(status_code=400, detail=f"Unsupported source_language: {payload.source_language}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported source_language: {payload.source_language}",
+        )
     if payload.target_language not in allowed_languages:
-        raise HTTPException(status_code=400, detail=f"Unsupported target_language: {payload.target_language}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported target_language: {payload.target_language}",
+        )
 
     result = agent.translate(
         TranslationInput(
@@ -278,9 +284,19 @@ async def transcribe_audio(
 
     # Validate content type and size (example limits)
     content_type = (audio_file.content_type or "").lower()
-    allowed_types = {"audio/wav", "audio/x-wav", "audio/mpeg", "audio/ogg", "audio/webm", "audio/opus"}
+    allowed_types = {
+        "audio/wav",
+        "audio/x-wav",
+        "audio/mpeg",
+        "audio/ogg",
+        "audio/webm",
+        "audio/opus",
+    }
     if content_type not in allowed_types:
-        raise HTTPException(status_code=415, detail=f"Unsupported audio content type: {content_type}. Supported: {sorted(list(allowed_types))}")
+        raise HTTPException(
+            status_code=415,
+            detail=f"Unsupported audio content type: {content_type}. Supported: {sorted(list(allowed_types))}",
+        )
 
     audio_bytes = await audio_file.read()
     if not audio_bytes:
@@ -300,8 +316,12 @@ async def transcribe_audio(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:  # pragma: no cover - propagate model errors
         logger.exception("Transcription failed: %s", exc)
-        raise HTTPException(status_code=500, detail="Transcription model error: " + str(exc))
-    return TranscriptionResponse(text=result.text, model=result.model, latency_ms=result.latency_ms)
+        raise HTTPException(
+            status_code=500, detail="Transcription model error: " + str(exc)
+        )
+    return TranscriptionResponse(
+        text=result.text, model=result.model, latency_ms=result.latency_ms
+    )
 
 
 @app.post("/synthetize", response_model=SynthetizeResponse, tags=["Synthetization"])
@@ -353,14 +373,20 @@ async def synthetize_text(
         candidate = payload.language.strip().lower()
         normalised_language = language_aliases.get(candidate)
         if not normalised_language:
-            raise HTTPException(status_code=400, detail=f"Unsupported language: {payload.language}")
+            raise HTTPException(
+                status_code=400, detail=f"Unsupported language: {payload.language}"
+            )
 
     if normalised_language and normalised_language not in {"mtr", "mtq", "pt-br"}:
-        raise HTTPException(status_code=400, detail=f"Unsupported language: {payload.language}")
+        raise HTTPException(
+            status_code=400, detail=f"Unsupported language: {payload.language}"
+        )
 
     text_value = payload.text.strip() if payload.text else ""
     if not text_value:
-        raise HTTPException(status_code=400, detail="Synthetize text must be provided and non-empty.")
+        raise HTTPException(
+            status_code=400, detail="Synthetize text must be provided and non-empty."
+        )
 
     parameters = SynthesisParameters(
         text=text_value or None,
@@ -413,4 +439,3 @@ async def shutdown_dependencies() -> None:
         await service.close()
     except Exception as exc:  # pragma: no cover - defensive path
         logger.warning("Failed to close transcription service cleanly: %s", exc)
-

@@ -16,9 +16,7 @@ from omegaconf import OmegaConf
 logger = logging.getLogger(__name__)
 
 try:
-    from nemo.collections.common.parts.mixins.adapter_mixins import (
-        LoraConfig as NemoLoraConfig,
-    )
+    from nemo.collections.common.parts.mixins.adapter_mixins import LoraConfig as NemoLoraConfig
 except ImportError:
     NemoLoraConfig = None
 
@@ -281,8 +279,7 @@ class NemoRNNTTrainer:
             val_cfg.num_workers = self.data_config.num_workers
             val_cfg.pin_memory = self.data_config.pin_memory
 
-        print("*****************")
-
+        logger.debug("Setting up validation data with configured parameters")
         model.setup_validation_data(val_cfg)
 
     def _maybe_enable_lora(self, model: EncDecRNNTBPEModel) -> None:

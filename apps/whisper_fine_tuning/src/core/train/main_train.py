@@ -6,17 +6,13 @@ import argparse
 import logging
 from datetime import datetime
 
+# Fix the path to point to the repository root where 'src' directory is located
+from pathlib import Path
+
 import mlflow
 import torch
 from datasets import load_from_disk
-from transformers import (
-    WhisperForConditionalGeneration,
-    WhisperProcessor,
-    WhisperTokenizer,
-)
-
-# Fix the path to point to the repository root where 'src' directory is located
-from pathlib import Path
+from transformers import WhisperForConditionalGeneration, WhisperProcessor, WhisperTokenizer
 
 APP_ROOT = (
     Path(__file__).resolve().parents[3]
@@ -26,8 +22,9 @@ if str(APP_ROOT) not in sys.path:
 print(sys.path)
 
 from config import ModelLoraConfig, TrainingArgsConfig
-from src.core.data_prep.load_data import DataCollatorSpeechSeq2SeqWithPadding
 from train import Trainer
+
+from src.core.data_prep.load_data import DataCollatorSpeechSeq2SeqWithPadding
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)

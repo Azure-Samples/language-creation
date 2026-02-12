@@ -38,9 +38,9 @@ True
 True
 """
 
-import os
 import glob
 import logging
+import os
 from typing import Any
 
 from azure.core.credentials import AzureKeyCredential
@@ -48,11 +48,8 @@ from azure.cosmos.aio import CosmosClient
 from azure.search.documents import SearchClient
 from azure.search.documents.indexes import SearchIndexClient
 from azure.search.documents.indexes.models import SearchIndex
-
-from semantic_kernel.functions.kernel_function_decorator import kernel_function
-
 from pypdf import PdfReader
-
+from semantic_kernel.functions.kernel_function_decorator import kernel_function
 
 logger = logging.getLogger(__name__)
 
@@ -61,10 +58,11 @@ class AzureAISearchTool:
     """
     Uses Azure AI Search to perform search queries on indexed data.
     """
+
     def __init__(self, endpoint: str, index_name: str, key: str):
         """
         Initialize the AzureAISearchTool.
-        
+
         Args:
             endpoint (str, optional): Azure AI Search service endpoint. Defaults to os.environ["AZURE_AI_SEARCH_SERVICE"].
             index_name (str, optional): Name of the search index. Defaults to os.environ["AZURE_AI_INDEX"].
@@ -87,10 +85,13 @@ class AzureAISearchTool:
         self.search_client = SearchClient(
             endpoint=self.endpoint,
             index_name=self.index_name,
-            credential=AzureKeyCredential(self.key)
+            credential=AzureKeyCredential(self.key),
         )
 
-    @kernel_function(name="search_index", description="Executa uma busca no índice Azure AI Search e retorna documentos relevantes")
+    @kernel_function(
+        name="search_index",
+        description="Executa uma busca no índice Azure AI Search e retorna documentos relevantes",
+    )
     def search(self, query: str) -> list[dict[str, Any]]:
         """
         Execute a search query against the Azure AI Search index.
@@ -106,12 +107,14 @@ class AzureAISearchTool:
             output = []
             for result in results:
                 try:
-                    output.append({
-                        "chunk_id": result.get("chunk_id", None),
-                        "chunk_topic": result.get("chunk_topic", None),
-                        "chunk_summary": result.get("chunk_summary", None),
-                        "chunk_content": result.get("chunk_content", None)
-                    })
+                    output.append(
+                        {
+                            "chunk_id": result.get("chunk_id", None),
+                            "chunk_topic": result.get("chunk_topic", None),
+                            "chunk_summary": result.get("chunk_summary", None),
+                            "chunk_content": result.get("chunk_content", None),
+                        }
+                    )
                 except Exception:  # pragma: no cover
                     continue
             return output
@@ -122,16 +125,18 @@ class AzureAISearchTool:
     def create_index(self, index_schema: SearchIndex) -> dict:
         """
         Create a new index in the Azure AI Search service using the provided index schema.
-        
+
         Args:
             index_schema (SearchIndex): A SearchIndex object defining the schema of the new index.
-            
+
         Returns:
             dict: A dictionary containing the result of the index creation operation.
                   On success, returns the created index name; on failure, returns an error message.
         """
         try:
-            index_client = SearchIndexClient(endpoint=self.endpoint, credential=AzureKeyCredential(self.key))
+            index_client = SearchIndexClient(
+                endpoint=self.endpoint, credential=AzureKeyCredential(self.key)
+            )
             created_index = index_client.create_index(index_schema)
             return {"status": "Index created", "index": created_index.name}
         except Exception as e:
@@ -143,10 +148,13 @@ class CosmosSearchTool:
     """
     Performs search operations on an Azure Cosmos DB container.
     """
-    def __init__(self, endpoint: str, key: str, database_name: str, container_name: str):
+
+    def __init__(
+        self, endpoint: str, key: str, database_name: str, container_name: str
+    ):
         """
         Initialize the CosmosSearchTool.
-        
+
         Args:
             endpoint (str, optional): Azure Cosmos DB endpoint. Defaults to os.environ["COSMOS_ENDPOINT"].
             key (str, optional): Azure Cosmos DB key. Defaults to os.environ["COSMOS_KEY"].
@@ -157,17 +165,19 @@ class CosmosSearchTool:
         self.key = key or os.environ.get("COSMOS_KEY", "")
         self.database_name = database_name or os.environ.get("COSMOS_DATABASE", "")
         self.container_name = container_name or os.environ.get("COSMOS_CONTAINER", "")
-        if not (self.endpoint and self.key and self.database_name and self.container_name):
+        if not (
+            self.endpoint and self.key and self.database_name and self.container_name
+        ):
             logger.error("Azure Cosmos DB configuration missing.")
             raise ValueError("Azure Cosmos DB configuration required.")
 
     async def search(self, query: str) -> list[dict[str, Any]]:
         """
         Execute a search query against the Cosmos DB container using SQL query language.
-        
+
         Args:
             query (str): A filter condition to be used in the WHERE clause.
-            
+
         Returns:
             List[Dict[str, Any]]: A list of documents that match the query.
         """
@@ -178,7 +188,12 @@ class CosmosSearchTool:
                 container = database.get_container_client(self.container_name)
                 # Build a SQL query with the provided condition.
                 sql_query = f"SELECT * FROM c WHERE {query}"
-                items = [item async for item in container.query_items(query=sql_query, enable_cross_partition_query=True)]
+                items = [
+                    item
+                    async for item in container.query_items(
+                        query=sql_query, enable_cross_partition_query=True
+                    )
+                ]
                 return items
         except Exception as e:
             logger.error("Error performing Cosmos DB search: %s", str(e))
@@ -193,9 +208,10 @@ class PDFLoader:
     the module-level docstring demonstrate basic behaviors such as listing PDF
     files and handling missing files when loading content.
     """
+
     @kernel_function(
         name="list_pdf_files",
-        description="Lists all PDF files in the specified directory."
+        description="Lists all PDF files in the specified directory.",
     )
     def list_pdfs(self, folder: str) -> list[str]:
         """
@@ -216,7 +232,7 @@ class PDFLoader:
 
     @kernel_function(
         name="load_pdf_files",
-        description="Loads a PDF file and extracts text from a range of pages with optional offset."
+        description="Loads a PDF file and extracts text from a range of pages with optional offset.",
     )
     def load_pdfs(self, file_path: str, page_amount: int = 10, offset: int = 0) -> str:
         """
