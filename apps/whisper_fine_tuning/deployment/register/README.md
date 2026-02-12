@@ -138,7 +138,6 @@ If you want, I can:
 
 az extension update -n ml
 
-example 
+example
 
 az ml online-deployment get-logs -g KA-SAND-RG -w ml-sandbox-core -e whisper-edp-v1 -n whisper-fine-tuned-3 -l 100
-

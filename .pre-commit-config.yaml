@@ -3,7 +3,7 @@ repos:
     rev: 24.10.0
     hooks:
       - id: black
-        language_version: python3.11  # require Python 3.11 or newer
+        language_version: python3.12  # require Python 3.12 or newer
 
   - repo: https://github.com/charliermarsh/ruff-pre-commit
     rev: v0.1.0
@@ -41,4 +41,4 @@ repos:
           - --disable-error-code=used-before-def
           - --disable-error-code=attr-defined
         files: \.py$
-        language_version: python3.11
+        language_version: python3.12

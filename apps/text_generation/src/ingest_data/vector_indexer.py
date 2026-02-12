@@ -48,7 +48,9 @@ class SearchIndexService:
             raise RuntimeError("Azure Search endpoint not configured")
         self._settings = settings
         credential = _search_credential(settings)
-        self._index_client = SearchIndexClient(endpoint=settings.search.endpoint, credential=credential)
+        self._index_client = SearchIndexClient(
+            endpoint=settings.search.endpoint, credential=credential
+        )
         self._search_client: Optional[SearchClient] = None
         self._credential = credential
 
@@ -120,7 +122,12 @@ class SearchIndexService:
         ]
         vector_search = VectorSearch(
             algorithms=[HnswAlgorithmConfiguration(name="underlyingHnsw")],
-            profiles=[VectorSearchProfile(name="underlyingHnswProfile", algorithm_configuration_name="underlyingHnsw")],
+            profiles=[
+                VectorSearchProfile(
+                    name="underlyingHnswProfile",
+                    algorithm_configuration_name="underlyingHnsw",
+                )
+            ],
             vectorizers=[
                 AzureOpenAIVectorizer(
                     vectorizer_name="myVectorizer",
@@ -176,7 +183,11 @@ class SearchIndexService:
 class SearchVectorIndexer:
     """Coordinates embedding generation and search upload."""
 
-    def __init__(self, settings: AppSettings, embedding_service: Optional[EmbeddingService] = None) -> None:
+    def __init__(
+        self,
+        settings: AppSettings,
+        embedding_service: Optional[EmbeddingService] = None,
+    ) -> None:
         self._settings = settings
         self._embedding = embedding_service or EmbeddingService(settings)
         self._search_service = SearchIndexService(settings)
@@ -186,5 +197,7 @@ class SearchVectorIndexer:
         payloads: list[dict[str, Any]] = []
         for chunk in chunks:
             vector = await self._embedding.embed(chunk.chunk_content)
-            payloads.append(chunk.to_search_document(vector, self._search_service.index_name))
+            payloads.append(
+                chunk.to_search_document(vector, self._search_service.index_name)
+            )
         return self._search_service.upload_documents(payloads)

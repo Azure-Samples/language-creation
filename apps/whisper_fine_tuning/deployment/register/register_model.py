@@ -1,7 +1,7 @@
-import os
-import sys
 import argparse
 import logging
+import os
+import sys
 from datetime import datetime
 
 import mlflow
@@ -78,7 +78,7 @@ def register_model(run_id: str, model_name: str, artifact_path: str = "model") -
         # Register the model
         model_version = mlflow.register_model(model_uri=model_uri, name=model_name)
 
-        logger.info(f"Model registered successfully!")
+        logger.info("Model registered successfully!")
         logger.info(f"Model name: {model_name}")
         logger.info(f"Model version: {model_version.version}")
         logger.info(f"Model URI: {model_uri}")

@@ -3,7 +3,7 @@ from IPython.display import HTML, display
 
 
 def display_table(dataset_or_sample):
-    # A helper fuction to display a Transformer dataset or single sample contains multi-line string nicely
+    # A helper function to display a Transformer dataset or single sample contains multi-line string nicely
     pd.set_option("display.max_colwidth", None)
     pd.set_option("display.width", None)
     pd.set_option("display.max_rows", None)

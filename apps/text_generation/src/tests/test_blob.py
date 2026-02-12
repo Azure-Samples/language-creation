@@ -1,8 +1,6 @@
 import os
 import sys
 import tempfile
-from unittest.mock import patch
-import pytest
 
 # Ensure pytest can import the package module from the source folder
 SRC_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -10,6 +8,7 @@ if SRC_DIR not in sys.path:
     sys.path.insert(0, SRC_DIR)
 
 from blob import BlobConfig, BlobStorageUploader
+
 
 class DummyContainerClient:
     """Simple in-memory container client for tests.
@@ -27,12 +26,14 @@ class DummyContainerClient:
         self.uploaded[blob_path] = data.read()
         return True
 
+
 class DummyBlobServiceClient:
     def __init__(self, *args, **kwargs):
         self.dummy_container = DummyContainerClient()
 
     def get_container_client(self, container_name):
         return self.dummy_container
+
 
 def test_blob_storage_uploader_upload_pdf():
     """Integration-style unit test using a dummy container client.
@@ -58,9 +59,13 @@ def test_blob_storage_uploader_upload_pdf():
     finally:
         os.remove(tmp_path)
 
+
 def test_infer_language_and_type():
     config = BlobConfig(connection_string="dummy", container_name="test-container")
     uploader = BlobStorageUploader(config, container_client=DummyContainerClient())
     assert uploader.infer_language_and_type("katukina_book.pdf") == ("katukina", "book")
-    assert uploader.infer_language_and_type("mayuruna_dictionary.pdf") == ("mayuruna", "dictionary")
+    assert uploader.infer_language_and_type("mayuruna_dictionary.pdf") == (
+        "mayuruna",
+        "dictionary",
+    )
     assert uploader.infer_language_and_type("unknownfile.pdf") == ("unknown", "other")

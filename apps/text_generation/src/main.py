@@ -11,16 +11,16 @@ Attributes:
 
 import os
 import time
-import psutil
 
-from fastapi import FastAPI, Request, UploadFile, File
+import psutil
+from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordBearer
 from starlette.middleware.cors import CORSMiddleware
 
-from src import __app__, __author__, __version__, logger
-from .blob import save_upload_to_temp, make_blob_uploader
+from src import __app__, __version__, logger
 
+from .blob import make_blob_uploader, save_upload_to_temp
 
 tags_metadata: list[dict] = [
     {
@@ -59,17 +59,14 @@ Features:
 """
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
-app = FastAPI(
-    title=__app__,
-    version=__version__
-)
+app = FastAPI(title=__app__, version=__version__)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["*"]
+    allow_headers=["*"],
 )
 
 
@@ -94,10 +91,10 @@ async def health_check(request: Request):
             "metadata": {
                 "timestamp": time.time(),
                 "memory_mb": round(memory_usage, 2),
-                "version": __version__
-            }
+                "version": __version__,
+            },
         },
-        status_code=200
+        status_code=200,
     )
 
 
@@ -139,17 +136,15 @@ async def incoming_call_handler(request: Request):
         result = await room_user_observer.handle_incoming_call(event_dict)
         if result and "validationResponse" in result:
             return JSONResponse(
-                content={
-                    "validationResponse": result["validationResponse"]
-                },
-                status_code=200
+                content={"validationResponse": result["validationResponse"]},
+                status_code=200,
             )
     return JSONResponse(
         content={
             "title": "Incoming call handler",
-            "message": "Incoming call event processed successfully"
+            "message": "Incoming call event processed successfully",
         },
-        status_code=201
+        status_code=201,
     )
 
 
@@ -170,7 +165,7 @@ async def callbacks(request: Request):
     return JSONResponse(
         content={
             "title": "Incoming call handler",
-            "message": "Incoming call event processed successfully"
+            "message": "Incoming call event processed successfully",
         },
-        status_code=200
+        status_code=200,
     )
